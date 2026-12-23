@@ -27,13 +27,15 @@ A Windows app built with C# / .NET 9 and an [Avalonia](https://avaloniaui.net/) 
 ## Features
 
 ### Interface
-- Dark and translucent (Acrylic/Mica on Windows 11), with a sidebar and four views: **Devices**, **Security**, **History** and **Watched**.
-- Device list with an icon and color per type, badges (*Router*, *This PC*, *New*), open ports and vulnerabilities. Search by name, IP, MAC or manufacturer.
-- **Filters** above the list, with counts: by type (computers, phones & tablets, TV, network, printers, smart home…) and by state (vulnerable, watched, new, offline). Only the ones present on your network are shown, and they combine with search.
-- Details panel with the device information, its services and the check status of each one, vulnerabilities (CVSS, active exploitation, link to the NVD) and activity.
-- Scan options in their own panel. Preferences are saved.
-- Unobtrusive in-app notices: no dialogs interrupting you, no focus stealing.
-- **English and Portuguese**: follows the Windows language, or pick one in the options. Switches instantly without a restart, and also applies to notifications and reports.
+- **Your network at a glance**: the router in the middle, sending out waves, with the connected devices around it in 3D. The ones you haven't identified yet are in colour; yours are silver. Click one to see what's known about it.
+- Five views: **Devices**, **Security**, **History**, **Watched** and **Options**. Dark or light theme, same as Windows or your choice.
+- List with search by name, IP, MAC, brand or note. Devices still to identify come first, then yours, then the offline ones.
+- **Filters** with counts, by state (to answer, with flaws, watched, offline…) and by type (computers, phones and tablets, TV, printers, smart home…). Only the ones present on your network show up.
+- Details for each device: known flaws (score, use in attacks, NVD link), open ports, network data, comings and goings, and a fingerprint drawn from its address.
+- **Security** shows what to fix first, in order of urgency, and what to do in each case.
+- The waves only move while the window is in front, and stop if you turn off animations in Windows.
+- Quiet in-app notices, with no interrupting dialogs and without stealing focus.
+- **English and Portuguese**: follows the Windows language or pick one in the options. It changes instantly, without a restart, and also applies to notifications and reports.
 
 ### Device discovery
 - Detects the local network automatically: interface, IP, subnet mask, gateway and range. Virtual adapters (VPN, Hyper-V, VirtualBox…) are ignored.
@@ -60,11 +62,11 @@ A Windows app built with C# / .NET 9 and an [Avalonia](https://avaloniaui.net/) 
 - **Persistent history** of every device: when it was first seen and when it joined and left. Devices are identified by MAC, so a new DHCP address doesn't create a "new" device.
 - **New devices**: a notice when a device that has never been seen before appears. The first scan is the baseline.
 - **Router MAC**: remembers the MAC the router answers with and warns if it changes. On its own, a change is a weak signal (you replaced the router, or you're on another network with the same address, and you can accept the MAC). If another device on the network has exactly that MAC, the alert is strong: the typical trace of ARP spoofing, someone impersonating the router.
-- **Your devices**: in each device's panel you mark *It's mine* or *I don't recognise it* and can give it a name and a note. There's a prompt to mark everything as known in one go. From then on Nodar only alerts you about **unknown** devices that join or come back, and about the ones you marked *I don't recognise it* every time they show up. Known devices never raise this alert. The list gains the *To review* and *Suspicious* filters, and search also matches the text of your notes. Devices using a private Wi-Fi address (iPhone, Android) may change MAC per network and show up as to review again.
+- **Your devices**: in each device's panel you mark *It's mine* or *I don't recognise it* and can give it a name and a note. There's a prompt to mark everything as known in one go. From then on Nodar only alerts you about **unknown** devices that join or come back, and about the ones you marked *I don't recognise it* every time they show up. Known devices never raise this alert. The list gains the *To answer* and *Unrecognised* filters, and search also matches the text of your notes. Devices using a private Wi-Fi address (iPhone, Android) may change MAC per network and show up as to review again.
 - **Watched devices**: tap a device's star and get notified when it joins or leaves. To avoid false alarms from sleeping phones, a device only counts as gone after missing two scans in a row.
 - **Auto refresh** with a configurable interval (1 to 15 minutes).
 - **Windows notifications** (Action Center) when the window isn't visible: new devices (several are grouped into one notification), and watched devices joining or leaving. Clicking the notification opens Nodar.
-- **Background mode**: closing the window keeps Nodar in the system tray, watching the network (icon menu: *Open*, *Scan now*, *Quit*). Optionally, **start with Windows**, already minimized.
+- **Background mode**: closing the window keeps Nodar next to the clock, watching the network. Its icon turns colourful while someone you haven't recognised is connected (icon menu: *Open*, *Scan now*, *Quit*). Optionally, **start with Windows**, already minimized.
 - **Single instance**: opening Nodar again brings the existing window to the front.
 - Option to show or hide offline devices.
 
@@ -128,7 +130,7 @@ dotnet test
 
 ## How vulnerability checking works
 
-Turn on **Open ports**, **Services** and **Vulnerabilities**. For each service with a banner, Nodar:
+In the options, turn on **Open ports**, **Programs and certificates** and **Look for known flaws**. For each service with a banner, Nodar:
 
 1. **Identifies the product and version** from the banner. For example, `SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.10` gives OpenSSH 8.9p1, Ubuntu package. The version is never guessed: without a version in the banner, the service is marked *version unknown*.
 2. **Downloads that product's CVEs from the NVD** and evaluates the affected-version rules locally (ranges and exact versions). The comparison understands real-world formats such as `8.2p1`, `1.3.5e` or `1.0rc1`.
@@ -164,16 +166,17 @@ Without a key, the NVD allows 5 requests per 30 seconds, so the first lookup of 
 
 ```
 src/Nodar.App/                       # Interface (Avalonia, MVVM)
-├── Views/MainWindow.axaml           # Main window and the four views
+├── Views/                           # Main window, the five views and the device details
+├── Art/                             # The drawn network: floor, device pictures and fingerprints
 ├── ViewModels/                      # Interface state and commands
 │   ├── MainViewModel.cs             # Scan, device list, filters and navigation
 │   ├── SettingsViewModel.cs         # Preferences (scan options, background, language)
-│   ├── Security/History/WatchlistViewModel.cs  # Security, History and Watchlist views
+│   ├── Security/History/WatchlistViewModel.cs  # Security, History and Watched views
 │   ├── DeviceReviewViewModel.cs     # It's mine / don't recognise, name and note of each device
 │   ├── ExposureViewModel.cs         # Ports opened by the router, router MAC, what the internet sees
 │   └── ToastHost.cs                 # In-app notices
 ├── Localization/TExtension.cs       # {l:T key} markup extension for translated text
-├── Styles/                          # Theme (colors, shadows), control styles and icons
+├── Styles/                          # Light and dark themes, control styles and icons
 └── Services/                        # Tray and notifications, single instance, start with Windows, demo
 
 src/Nodar.Core/                      # Logic, no UI
@@ -218,6 +221,7 @@ src/Nodar.Core/                      # Logic, no UI
 tests/Nodar.Tests/                   # Tests (xUnit), with real NVD responses as fixtures
 tests/Nodar.App.Tests/               # Interface tests (Avalonia headless, isolated data)
 tools/IconGenerator/                 # Generates the app icon
+tools/DeviceRenders/                 # Generates the 3D device pictures from the website models
 tools/Screenshots/                   # Generates the README screenshots (headless, demo mode)
 docs/screenshots/                    # README screenshots (Portuguese; English in en/)
 website/                             # Showcase website with a live demo (Angular), see website/README.md
@@ -236,7 +240,7 @@ Local data (history, watchlist, **known devices with the names and notes you wro
 - Vulnerability checking depends on the banner. Many devices (routers, cameras, IoT) don't announce a version. A version match **doesn't confirm** the device is vulnerable. It's not a substitute for a proper security audit.
 - Obsolete-TLS detection only tells you what the server **accepts**: finding nothing doesn't prove it refuses them (a server that doesn't answer in time counts as "doesn't accept"). Only ports 443, 8443, 993 and 995 are inspected.
 - CVE descriptions come from the NVD, in English.
-- Notifications depend on auto refresh: with it off, Nodar in the tray won't rescan the network on its own.
+- Notifications depend on auto refresh: with it off, Nodar next to the clock won't rescan the network on its own.
 
 ---
 
@@ -247,10 +251,10 @@ Local data (history, watchlist, **known devices with the names and notes you wro
 - [x] Identify the router model via UPnP/SSDP
 - [ ] Router firmware version (admin pages, TR-069)
 - [ ] Wire the advanced scanner, traceroute and timing profiles into the interface
-- [x] Modern interface (Avalonia) with logic split into `Nodar.Core`
+- [x] Interface in Avalonia with logic split into `Nodar.Core`
 - [x] Windows notifications and background monitoring (system tray)
 - [x] Ports opened by the router (UPnP), router MAC alert and "what the internet sees" (Shodan)
-- [x] Names, notes and "trusted devices" (known, suspicious, to review)
+- [x] Names, notes and "trusted devices" (known, suspicious, to answer)
 - [x] Identification via Bonjour/mDNS and the IEEE manufacturer registry
 - [x] Identification via SSDP/UPnP and NetBIOS
 - [x] App icon
@@ -272,6 +276,7 @@ This tool is for **networks you own or are explicitly authorized to scan**. Port
 - The known-exploited-vulnerabilities catalog is from [CISA](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) (KEV).
 - Manufacturers come from the public [IEEE](https://standards-oui.ieee.org/) registry.
 - "What the internet sees" results come from the [Shodan InternetDB](https://internetdb.shodan.io/), and the public address may be looked up at `api.ipify.org`.
+- The app's typeface is [Mona Sans](https://github.com/github/mona-sans) by GitHub (OFL licence), in custom cuts named Nodar Sans.
 
 ---
 
