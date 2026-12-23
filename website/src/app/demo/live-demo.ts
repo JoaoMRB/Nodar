@@ -5,281 +5,303 @@ import {
   ElementRef,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { drawFigure } from '../art/figure';
+import { loadArt } from '../art/load';
+import { Portrait } from '../art/portrait.directive';
+import type { Layout, Stage } from '../art/stage';
 import { I18n } from '../i18n/i18n';
-import { Icon } from '../shared/icon';
-import {
-  DEVICES,
-  FILTERS,
-  INTERNET_PORTS,
-  KIND_COLORS,
-  SEVERITY_COLORS,
-  UPNP_PORTS,
-  type Device,
-  type FilterId,
-  type Trust,
-} from './demo-data';
+import { Logo } from '../shared/logo';
+import { DEVICES, type Device, type DeviceId, type Trust } from './devices';
 
-type View = 'devices' | 'security' | 'history' | 'watched';
+const VIEWS = ['devices', 'security', 'history', 'watched', 'options'] as const;
+type View = (typeof VIEWS)[number];
+type Filter = 'all' | 'unknown' | 'vulnerable';
 
-interface Toast {
-  id: number;
-  icon: 'sparkle' | 'star' | 'check' | 'alert';
-  tone: 'accent' | 'success' | 'danger' | 'warning';
-  title: string;
-  text: string;
-}
+const LAYOUT: Layout = {
+  router: [0, 0, 0.1, 1.1],
+  tv: [-1.6, -4, 0.12, 1.02],
+  laptop: [-3.9, -1.3, 0.5, 1],
+  nas: [3.7, -2.9, -0.35, 0.98],
+  printer: [-3.4, 2, 0.5, 0.95],
+  ps5: [1.5, -4.4, -0.45, 0.95],
+  homelab: [-0.5, 3.3, 0.25, 0.95],
+  phone: [3.2, 2.4, -0.3, 1.12],
+};
 
-/**
- * Réplica da janela do Nodar em modo demonstração. Tudo corre no browser com dados fictícios:
- * nada é analisado de verdade e nada sai daqui.
- */
+/** A app a correr no browser, com a rede fictícia de devices.ts. Nada é analisado de verdade. */
 @Component({
   selector: 'app-live-demo',
-  imports: [Icon],
+  imports: [Logo, NgTemplateOutlet, Portrait],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './live-demo.html',
   styleUrl: './live-demo.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.light]': '!dark()' },
 })
 export class LiveDemo {
   protected readonly i18n = inject(I18n);
-  protected readonly t = this.i18n.t;
-  protected readonly lang = this.i18n.lang;
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly destroyRef = inject(DestroyRef);
-
+  protected readonly t = computed(() => this.i18n.t().app);
+  protected readonly views = VIEWS;
   protected readonly devices = DEVICES;
-  protected readonly upnpPorts = UPNP_PORTS;
-  protected readonly internetPorts = INTERNET_PORTS;
-  protected readonly severityColors = SEVERITY_COLORS;
 
   protected readonly view = signal<View>('devices');
+  protected readonly dark = signal(true);
+  protected readonly selectedId = signal<DeviceId>('phone');
+  /** No telemóvel, os detalhes abrem por cima da lista. */
+  protected readonly detailOpen = signal(false);
+  protected readonly filter = signal<Filter>('all');
   protected readonly query = signal('');
-  protected readonly filter = signal<FilterId>('all');
-  protected readonly selectedId = signal<string | null>(null);
-  protected readonly trust = signal<Record<string, Trust>>(
-    Object.fromEntries(DEVICES.map((d) => [d.id, d.trust])),
-  );
-  protected readonly watched = signal<ReadonlySet<string>>(new Set());
-  protected readonly toasts = signal<Toast[]>([]);
-  protected readonly copied = signal(false);
-
-  // Scan simulado
   protected readonly scanning = signal(false);
-  protected readonly progress = signal(0);
-  protected readonly step = signal(0);
-  protected readonly revealed = signal(0);
-  protected readonly hasScanned = signal(false);
+  /** Quantos aparelhos a análise já encontrou. */
+  protected readonly found = signal(DEVICES.length);
+  protected readonly watched = signal<ReadonlySet<DeviceId>>(new Set(['laptop']));
+  protected readonly trust = signal<Record<DeviceId, Trust>>(
+    Object.fromEntries(DEVICES.map((d) => [d.id, d.trust])) as Record<DeviceId, Trust>,
+  );
+  protected readonly customNames = signal<Partial<Record<DeviceId, string>>>({});
+  protected readonly naming = signal<DeviceId | null>(null);
+  protected readonly internetAsked = signal(false);
+  protected readonly options = signal([true, true, false, true, true, false]);
+  protected readonly toast = signal('');
+  protected readonly toastVisible = signal(false);
 
-  private timers: ReturnType<typeof setTimeout>[] = [];
-  private toastSeq = 0;
-
-  protected readonly visible = computed(() => this.devices.slice(0, this.revealed()));
-
-  private readonly matching = computed(() => {
-    const q = this.query().trim().toLowerCase();
-    const lang = this.lang();
-    if (!q) return this.visible();
-    return this.visible().filter((d) =>
-      [d.name[lang], d.ip, d.mac, d.vendor, d.hostname, d.model[lang], d.note?.[lang] ?? '']
-        .join(' ')
-        .toLowerCase()
-        .includes(q),
-    );
-  });
+  protected readonly selected = computed(() => this.device(this.selectedId()));
+  protected readonly pending = computed(() => DEVICES.some((d) => this.trust()[d.id] === 'new'));
+  protected readonly watchedDevices = computed(() =>
+    DEVICES.filter((d) => this.watched().has(d.id)),
+  );
 
   protected readonly filters = computed(() => {
-    const trust = this.trust();
-    const base = this.matching();
-    return FILTERS.map((f) => ({ ...f, count: base.filter((d) => f.test(d, trust[d.id])).length })).filter(
-      (f) => f.id === 'all' || f.count > 0,
-    );
+    const t = this.t().filters;
+    return [
+      { key: 'all' as const, label: t.all, count: DEVICES.length },
+      {
+        key: 'unknown' as const,
+        label: t.unknown,
+        count: DEVICES.filter((d) => this.isUnknown(d.id)).length,
+      },
+      {
+        key: 'vulnerable' as const,
+        label: t.vulnerable,
+        count: DEVICES.filter((d) => d.vulnerabilities).length,
+      },
+    ];
   });
 
-  protected readonly list = computed(() => {
-    const f = FILTERS.find((x) => x.id === this.filter())!;
-    const trust = this.trust();
-    return this.matching().filter((d) => f.test(d, trust[d.id]));
+  protected readonly groups = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    const matches = DEVICES.slice(0, this.found()).filter((d) => {
+      if (this.filter() === 'unknown' && !this.isUnknown(d.id)) return false;
+      if (this.filter() === 'vulnerable' && !d.vulnerabilities) return false;
+      return [this.name(d.id), d.ip, d.mac, d.model, this.text(d.id).note]
+        .join(' ')
+        .toLowerCase()
+        .includes(query);
+    });
+    return (['new', 'unknown', 'mine'] as const)
+      .map((trust) => ({ trust, devices: matches.filter((d) => this.trust()[d.id] === trust) }))
+      .filter((g) => g.devices.length);
   });
 
-  protected readonly selected = computed(() => this.devices.find((d) => d.id === this.selectedId()) ?? null);
-
-  protected readonly stats = computed(() => {
-    const v = this.visible();
+  protected readonly issues = ['nas', 'homelab', 'router'] as const;
+  protected readonly byDevice = (['homelab', 'nas', 'router'] as const).map((id) => {
+    const d = this.device(id);
     return {
-      online: v.length,
-      fresh: v.filter((d) => d.id === 'phone').length,
-      services: v.reduce((n, d) => n + d.services.length, 0),
-      vulns: v.reduce((n, d) => n + d.cveCount, 0),
-      kev: v.reduce((n, d) => n + d.kevCount, 0),
+      ...d,
+      width: (d.vulnerabilities / 61) * 100,
+      exploitedShare: (d.exploited / d.vulnerabilities) * 100,
     };
   });
+  protected readonly events = [
+    { time: '21:42', id: 'ps5', kind: 'joined' },
+    { time: '19:08', id: 'phone', kind: 'first' },
+    { time: '18:55', id: 'tv', kind: 'joined' },
+    { time: '13:20', id: 'tv', kind: 'left' },
+    { time: '09:02', id: 'laptop', kind: 'joined' },
+  ] as const;
 
-  protected readonly toReview = computed(() => {
-    const trust = this.trust();
-    return this.visible().filter((d) => trust[d.id] === 'review').length;
-  });
-
-  protected readonly watchedDevices = computed(() => this.devices.filter((d) => this.watched().has(d.id)));
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('field');
+  private readonly fingerprint = viewChild<ElementRef<HTMLCanvasElement>>('fingerprint');
+  private readonly stage = signal<Stage | null>(null);
+  private scanTimer?: ReturnType<typeof setInterval>;
+  private toastTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.timers.forEach(clearTimeout));
+    let alive = true;
+    inject(DestroyRef).onDestroy(() => {
+      alive = false;
+      clearInterval(this.scanTimer);
+      clearTimeout(this.toastTimer);
+      this.stage()?.dispose();
+    });
 
-    // A primeira análise começa sozinha quando a demo aparece no ecrã.
     afterNextRender(() => {
-      if (!('IntersectionObserver' in window)) {
-        this.scan();
-        return;
-      }
-      const io = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((e) => e.isIntersecting)) {
-            io.disconnect();
-            this.later(() => this.scan(), 350);
-          }
-        },
-        { threshold: 0.35 },
-      );
-      io.observe(this.host.nativeElement);
-      this.destroyRef.onDestroy(() => io.disconnect());
+      loadArt()
+        .then(({ Stage }) => {
+          if (!alive) return;
+          this.stage.set(
+            new Stage(this.canvas().nativeElement, {
+              layout: LAYOUT,
+              dark: this.dark(),
+              spread: 0.5,
+              background: (dark) => (dark ? '#08090a' : '#d3d6d9'),
+              view: (w, h) => ({
+                elevation: 0.74,
+                distance: Math.max(23.5, 23.97 / (w / h)),
+                targetY: 0.3,
+                offsetY: -0.055,
+              }),
+              label: (id, x, y) => this.placeLabel(id, x, y),
+            }),
+          );
+        })
+        .catch(() => undefined); // sem WebGL ficam a lista e os detalhes
+    });
+
+    effect(() => this.stage()?.setTheme(this.dark()));
+    effect(() => {
+      const stage = this.stage();
+      if (!stage) return;
+      DEVICES.forEach((d, i) => {
+        const show = i < this.found();
+        stage.set(d.id, {
+          show,
+          unknown: show && this.isUnknown(d.id),
+          selected: this.selectedId() === d.id,
+        });
+      });
+    });
+    effect(() => {
+      const canvas = this.fingerprint()?.nativeElement;
+      const { id, mac } = this.selected();
+      if (canvas)
+        drawFigure(canvas, mac, {
+          px: 128,
+          flat: true,
+          dark: this.dark(),
+          col: +this.isUnknown(id),
+        });
     });
   }
 
-  // ---------- Ações ----------
-
-  protected scan(): void {
-    if (this.scanning()) return;
-    const first = !this.hasScanned();
-    this.scanning.set(true);
-    this.view.set('devices');
-    this.selectedId.set(null);
-    this.revealed.set(0);
-    this.progress.set(0);
-    this.step.set(0);
-
-    const total = 2600;
-    const ticks = 26;
-    for (let i = 1; i <= ticks; i++) {
-      this.later(() => {
-        const p = i / ticks;
-        this.progress.set(Math.round(p * 100));
-        this.step.set(Math.min(3, Math.floor(p * 4)));
-        this.revealed.set(Math.min(this.devices.length, Math.ceil(p * 1.6 * this.devices.length)));
-      }, (total / ticks) * i);
-    }
-    this.later(() => {
-      this.scanning.set(false);
-      this.hasScanned.set(true);
-      if (first) {
-        const phone = this.devices.find((d) => d.id === 'phone')!;
-        this.toast({
-          icon: 'sparkle',
-          tone: 'accent',
-          title: this.t().app.toastNew,
-          text: `${phone.name[this.lang()]} · ${phone.ip}`,
-        });
-      }
-    }, total + 150);
+  protected device(id: DeviceId): Device {
+    return DEVICES.find((d) => d.id === id)!;
   }
 
-  protected select(d: Device): void {
-    this.selectedId.set(this.selectedId() === d.id ? null : d.id);
-    this.copied.set(false);
+  protected text(id: DeviceId) {
+    return this.i18n.t().devices[id];
   }
 
-  protected toggleWatch(d: Device, ev?: Event): void {
-    ev?.stopPropagation();
-    const next = new Set(this.watched());
-    if (next.has(d.id)) {
-      next.delete(d.id);
-    } else {
-      next.add(d.id);
-      this.toast({
-        icon: 'star',
-        tone: 'warning',
-        title: this.t().app.watching,
-        text: this.i18n.format(this.t().app.toastWatch, d.name[this.lang()]),
-      });
-    }
-    this.watched.set(next);
+  protected name(id: DeviceId): string {
+    return this.customNames()[id] ?? this.text(id).name;
   }
 
-  protected setTrust(d: Device, value: Trust): void {
-    const current = this.trust()[d.id];
-    const next: Trust = current === value ? 'review' : value;
-    this.trust.update((t) => ({ ...t, [d.id]: next }));
-    if (next === 'known') {
-      this.toast({ icon: 'check', tone: 'success', title: this.t().app.mine, text: this.i18n.format(this.t().app.toastMine, d.name[this.lang()]) });
-    } else if (next === 'suspicious') {
-      this.toast({
-        icon: 'alert',
-        tone: 'danger',
-        title: this.t().app.notMine,
-        text: this.i18n.format(this.t().app.toastSuspicious, d.name[this.lang()]),
-      });
-    }
+  protected label(id: DeviceId): string {
+    return this.customNames()[id] ?? (id === 'laptop' ? this.text(id).name : this.text(id).short);
   }
 
-  protected async copyIp(d: Device): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(d.ip);
-    } catch {
-      /* sem permissão: mostra na mesma o estado */
-    }
-    this.copied.set(true);
-    this.later(() => this.copied.set(false), 1600);
+  protected isUnknown(id: DeviceId): boolean {
+    return this.trust()[id] !== 'mine';
+  }
+
+  protected fill(text: string, ...args: (string | number)[]): string {
+    return this.i18n.format(text, ...args);
+  }
+
+  protected score(value: number): string {
+    return value.toLocaleString(this.i18n.lang() === 'pt' ? 'pt-PT' : 'en', {
+      minimumFractionDigits: 1,
+    });
   }
 
   protected go(view: View): void {
     this.view.set(view);
-    this.selectedId.set(null);
+    this.detailOpen.set(false);
+    this.host.querySelector('.view')?.scrollTo(0, 0);
   }
 
-  protected onSearch(ev: Event): void {
-    this.query.set((ev.target as HTMLInputElement).value);
+  protected select(id: DeviceId): void {
+    this.selectedId.set(id);
+    this.view.set('devices');
+    this.detailOpen.set(true);
+    this.host.querySelector('.detail')?.scrollTo(0, 0);
   }
 
-  protected dismiss(id: number): void {
-    this.toasts.update((list) => list.filter((x) => x.id !== id));
+  protected answer(trust: 'mine' | 'unknown'): void {
+    const id = this.selectedId();
+    const askName = trust === 'mine' && id === 'phone';
+    this.trust.update((all) => ({ ...all, [id]: trust }));
+    this.naming.set(askName ? id : null);
+    if (!askName)
+      this.say(this.fill(trust === 'mine' ? this.t().nowMine : this.t().nowUnknown, this.name(id)));
   }
 
-  // ---------- Apresentação ----------
-
-  protected colors(d: Device): [string, string] {
-    return KIND_COLORS[d.isThisPc ? 'thisPc' : d.kind];
+  protected saveName(value: string): void {
+    const name = value.trim();
+    if (name) this.customNames.update((all) => ({ ...all, [this.selectedId()]: name }));
+    this.naming.set(null);
+    this.say(this.t().nameSaved);
   }
 
-  protected deviceById(id: string): Device {
-    return this.devices.find((d) => d.id === id)!;
+  protected toggleWatch(id: DeviceId): void {
+    const next = new Set(this.watched());
+    const on = !next.delete(id);
+    if (on) next.add(id);
+    this.watched.set(next);
+    this.say(this.fill(on ? this.t().nowWatched : this.t().notWatched, this.name(id)));
   }
 
-  protected portsLabel(n: number): string {
-    return `${n} ${n === 1 ? this.t().app.port : this.t().app.ports}`;
+  protected toggleOption(index: number): void {
+    this.options.update((all) => all.map((on, i) => (i === index ? !on : on)));
   }
 
-  protected cveLabel(d: Device): string {
-    const app = this.t().app;
-    if (!d.kevCount) return `${d.cveCount} CVE`;
-    return `${d.cveCount} CVE · ${d.kevCount} ${d.kevCount === 1 ? app.exploited : app.exploitedPl}`;
+  protected scan(): void {
+    if (this.scanning()) return;
+    this.go('devices');
+    this.filter.set('all');
+    this.query.set('');
+    this.found.set(0);
+    this.scanning.set(true);
+    this.stage()?.ping();
+    this.scanTimer = setInterval(() => {
+      this.found.update((n) => n + 1);
+      if (this.found() < DEVICES.length) return;
+      clearInterval(this.scanTimer);
+      this.scanning.set(false);
+      this.say(this.t().scanned);
+    }, 300);
   }
 
-  protected hasDistro(d: Device): boolean {
-    return d.services.some((s) => !!s.distro);
+  protected onPointer(event: PointerEvent): void {
+    const stage = this.stage();
+    if (!stage) return;
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    stage.pointer.x = (event.clientX - box.left) / box.width - 0.5;
+    stage.pointer.y = (event.clientY - box.top) / box.height - 0.5;
   }
 
-  protected nvdUrl(id: string): string {
-    return `https://nvd.nist.gov/vuln/detail/${id}`;
+  /** Corre em cada fotograma, por isso mexe diretamente no elemento. */
+  private readonly labels = new Map<DeviceId, HTMLElement>();
+  private placeLabel(id: DeviceId, x: number, y: number): void {
+    let el = this.labels.get(id);
+    if (!el) {
+      el = this.host.querySelector<HTMLElement>(`.spot[data-id="${id}"]`) ?? undefined;
+      if (!el) return;
+      this.labels.set(id, el);
+    }
+    el.style.transform = `translate(${x}px, ${y}px)`;
   }
 
-  private toast(t: Omit<Toast, 'id'>): void {
-    const id = ++this.toastSeq;
-    this.toasts.update((list) => [...list.slice(-2), { ...t, id }]);
-    this.later(() => this.dismiss(id), 4200);
-  }
-
-  private later(fn: () => void, ms: number): void {
-    this.timers.push(setTimeout(fn, ms));
+  private say(text: string): void {
+    this.toast.set(text);
+    this.toastVisible.set(true);
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.toastVisible.set(false), 2600);
   }
 }

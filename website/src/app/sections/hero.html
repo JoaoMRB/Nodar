@@ -1,64 +1,65 @@
-@let h = i18n.t().hero;
+@let t = i18n.t();
+<canvas #scene aria-hidden="true"></canvas>
 
-<section class="hero" id="top">
-  <div class="container copy">
-    <div class="eyebrow"><span class="dot"></span>{{ h.badge }}</div>
-
-    <h1>
-      <span class="line">{{ h.title1 }}</span>
-      <span class="line gradient-text">{{ h.title2 }}</span>
-    </h1>
-
-    <p class="sub">{{ h.subtitle }}</p>
-
-    <div class="ctas">
-      <a class="btn btn-primary" [href]="download" target="_blank" rel="noopener">
-        <app-icon name="windows" />{{ h.ctaDownload }}
-      </a>
-      <a class="btn btn-ghost" href="#demo">
-        <app-icon name="radar" />{{ h.ctaDemo }}
-      </a>
-    </div>
-
-    <ul class="meta">
-      @for (m of h.meta; track m) {
-        <li><app-icon name="check" [stroke]="2.2" />{{ m }}</li>
-      }
-    </ul>
-  </div>
-
-  <div class="stage container" (pointermove)="onMove($event)" (pointerleave)="reset()">
-    <div class="rings" aria-hidden="true">
-      <span></span><span></span><span></span>
-      <i class="sweep"></i>
-    </div>
-
-    <div
-      class="frame"
-      [style.transform]="'perspective(1800px) rotateX(' + (8 + tilt().x) + 'deg) rotateY(' + tilt().y + 'deg)'"
+<nav [attr.aria-label]="t.nav.label">
+  <a class="name" href="#top"><app-logo />nodar</a>
+  <a class="wide" href="#app">{{ t.nav.app }}</a>
+  <a class="wide" href="#privacidade">{{ t.nav.privacy }}</a>
+  <a class="wide" href="#perguntas">{{ t.nav.questions }}</a>
+  <a [href]="repo">GitHub</a>
+  <div class="language" role="group" [attr.aria-label]="t.nav.language">
+    <button
+      type="button"
+      lang="pt"
+      aria-label="Português"
+      [attr.aria-pressed]="i18n.lang() === 'pt'"
+      (click)="i18n.lang.set('pt')"
     >
-      <div class="frame-glow" aria-hidden="true"></div>
-      <img
-        [src]="'screenshots/' + i18n.lang() + '/dispositivos.png'"
-        [alt]="i18n.t().gallery.items[0].caption"
-        width="1440"
-        height="900"
-        fetchpriority="high"
-      />
-      <div class="frame-shine" aria-hidden="true"></div>
-    </div>
-
-    <div class="float f1">
-      <div class="f-ico accent"><app-icon name="sparkle" /></div>
-      <div><strong>{{ h.floatNew }}</strong><span>{{ h.floatNewText }}</span></div>
-    </div>
-    <div class="float f2">
-      <div class="f-ico danger"><app-icon name="flame" /></div>
-      <div><strong>{{ h.floatKev }}</strong><span class="mono">{{ h.floatKevText }}</span></div>
-    </div>
-    <div class="float f3">
-      <div class="f-ico ok"><app-icon name="radar" /></div>
-      <div><strong>{{ h.floatScan }}</strong><span>{{ h.floatScanText }}</span></div>
-    </div>
+      PT
+    </button>
+    <button
+      type="button"
+      lang="en"
+      aria-label="English"
+      [attr.aria-pressed]="i18n.lang() === 'en'"
+      (click)="i18n.lang.set('en')"
+    >
+      EN
+    </button>
   </div>
-</section>
+</nav>
+
+<div class="labels" aria-hidden="true">
+  @for (id of labelled; track id) {
+    <div class="label" [attr.data-id]="id">
+      <span>{{ t.devices[id].short }}</span>
+    </div>
+  }
+</div>
+
+<div class="intro">
+  <h1>{{ t.hero.title }}</h1>
+  <p>{{ t.hero.text }}</p>
+  <a class="button" [href]="download">{{ t.download }}</a>
+</div>
+
+<div class="ask" data-id="phone" aria-live="polite">
+  @switch (answer()) {
+    @case (null) {
+      <p>
+        <b>{{ t.hero.newPhone }}</b
+        ><br />{{ t.hero.question }}
+      </p>
+      <div>
+        <button type="button" (click)="reply('mine')">{{ t.app.mine }}</button>
+        <button type="button" (click)="reply('unknown')">{{ t.app.notMine }}</button>
+      </div>
+    }
+    @default {
+      <p>{{ answer() === 'mine' ? t.hero.saved : t.hero.unknown }}</p>
+      <div>
+        <button type="button" (click)="reply(null)">{{ t.hero.undo }}</button>
+      </div>
+    }
+  }
+</div>

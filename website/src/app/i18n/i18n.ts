@@ -49,7 +49,9 @@ export class I18n {
     } catch {
       /* ignora */
     }
-    const nav = (globalThis.navigator?.languages ?? [globalThis.navigator?.language ?? 'pt']).join(',');
+    const nav = (globalThis.navigator?.languages ?? [globalThis.navigator?.language ?? 'pt']).join(
+      ',',
+    );
     return /(^|,)pt/i.test(nav) ? 'pt' : 'en';
   }
 }

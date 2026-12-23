@@ -2,7 +2,7 @@
 
 Site de apresentação do Nodar, com uma **demo interativa** da app que corre no browser. Dá para ver como funciona antes de instalar.
 
-Feito em **Angular 22** (componentes standalone, signals, zoneless) e SCSS, sem bibliotecas de UI. Gera um site estático.
+Feito em **Angular 22** (componentes standalone, signals, zoneless) e SCSS. Os aparelhos em 3D usam **three.js**, carregado só depois do texto. A letra é a Mona Sans, servida pelo próprio site. Gera um site estático.
 
 ## Correr
 
@@ -13,20 +13,29 @@ npm start          # http://localhost:4200
 npm run build      # dist/nodar-site/browser
 ```
 
-`npm start` e `npm run build` correm primeiro [`scripts/sync-assets.mjs`](scripts/sync-assets.mjs). O script copia para `public/` o logo (`src/Nodar.App/Assets`) e os screenshots (`docs/screenshots`), por isso o site mostra sempre as mesmas imagens que o README. As cópias não vão para o git.
+`npm start` e `npm run build` correm primeiro [`scripts/sync-assets.mjs`](scripts/sync-assets.mjs). O script copia para `public/` o ícone da app (`src/Nodar.App/Assets`), por isso o site e a app usam sempre o mesmo. As cópias não vão para o git.
 
 ## Estrutura
 
 ```
 src/
-├── styles.scss              # Tokens (os mesmos de src/Nodar.App/Styles/Theme.axaml), vidro, botões
+├── styles.scss              # Cores, letra e peças comuns
 ├── app/
-│   ├── app.ts               # Página e fundo "aurora"
+│   ├── app.ts               # A página
+│   ├── art/                 # O metal líquido e os aparelhos em 3D (ver abaixo)
 │   ├── i18n/                # pt.ts, en.ts (mesmas chaves, verificado pelo TypeScript) e o serviço de idioma
-│   ├── shared/              # Ícones (os mesmos paths da app), reveal ao fazer scroll, links
-│   ├── demo/                # A demo: réplica da janela com a rede fictícia do modo demonstração
-│   └── sections/            # Hero, funcionalidades, como funciona, privacidade, capturas, instalar, FAQ
+│   ├── shared/              # Logótipo e ligações
+│   ├── demo/                # A demo: a janela da app com a rede fictícia do modo demonstração
+│   └── sections/            # Uma por cada parte da página
 ```
+
+Em `art/`:
+
+- `models.ts` tem os modelos dos aparelhos, feitos em código.
+- `stage.ts` é a rede vista de cima, com o router a emitir ondas. `portrait.ts` desenha um aparelho sozinho (`<canvas appPortrait="nas">`).
+- `field.ts` é o metal líquido do fim da página e `figure.ts` a impressão digital de cada aparelho.
+
+A cor só aparece nos aparelhos que ainda não conheces. O resto é prateado, preto e branco. As animações param fora do ecrã e respeitam a opção do sistema para reduzir movimento.
 
 ## Demo
 
@@ -34,4 +43,4 @@ A demo usa a mesma rede fictícia de `Nodar.exe --demo` ([DemoData.cs](../src/No
 
 ## Publicar
 
-O workflow [`.github/workflows/website.yml`](../.github/workflows/website.yml) publica o site no GitHub Pages sempre que há alterações em `website/`, nos screenshots ou no logo. Só é preciso ativar uma vez: **Settings → Pages → Source: GitHub Actions**.
+O workflow [`.github/workflows/website.yml`](../.github/workflows/website.yml) publica o site no GitHub Pages sempre que há alterações em `website/`, no ícone da app. Só é preciso ativar uma vez: **Settings → Pages → Source: GitHub Actions**.
