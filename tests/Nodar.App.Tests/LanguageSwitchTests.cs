@@ -100,14 +100,14 @@ public class LanguageSwitchTests
             combo.SelectedItem = vm.Settings.LanguageOptions.First(o => o.Code == "en");
             Pump();
             var texts = window.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
-            Assert.Contains("Local network", texts);   // {l:T brand.subtitle}
-            Assert.Contains("Security", texts);        // navegação
+            Assert.Contains("Watched", texts);         // navegação
+            Assert.Contains("Scan network", texts);    // página Aparelhos
 
             combo.SelectedItem = vm.Settings.LanguageOptions.First(o => o.Code == "pt");
             Pump();
             texts = window.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
-            Assert.Contains("Rede local", texts);
-            Assert.Contains("Segurança", texts);
+            Assert.Contains("Vigiados", texts);
+            Assert.Contains("Analisar rede", texts);
         }
         finally
         {

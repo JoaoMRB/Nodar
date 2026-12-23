@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nodar.App.ViewModels"
+             xmlns:v="using:Nodar.App.Views"
+             xmlns:art="using:Nodar.App.Art"
+             xmlns:l="using:Nodar.App.Localization"
+             x:Class="Nodar.App.Views.WatchedPage"
+             x:DataType="vm:MainViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="44,22,44,50" MaxWidth="820" HorizontalAlignment="Left">
+      <TextBlock Classes="h1" Text="{l:T nav.watchlist}" />
+      <StackPanel IsVisible="{Binding Watchlist.HasItems}">
+        <TextBlock Classes="muted p" Text="{l:T watch.intro}" Margin="0,5,0,16" />
+        <ItemsControl ItemsSource="{Binding Watchlist.Items}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:WatchItemViewModel">
+              <Grid ColumnDefinitions="72,300,Auto,Auto,Auto" ColumnSpacing="16" Height="88">
+                <art:DeviceImage Classes.away="{Binding !IsOnline}" Width="72" Height="72" Kind="{Binding Kind}" IsUnknown="{Binding IsUnknown}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Classes="b" FontSize="16" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted sm" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                  <TextBlock Text="{l:T watch.notifyEnter}" VerticalAlignment="Center" />
+                  <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding NotifyOnEnter}" AutomationProperties.Name="{l:T watch.notifyEnter}" />
+                </StackPanel>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="10,0,0,0">
+                  <TextBlock Text="{l:T watch.notifyLeave}" VerticalAlignment="Center" />
+                  <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding NotifyOnLeave}" AutomationProperties.Name="{l:T watch.notifyLeave}" />
+                </StackPanel>
+                <Button Grid.Column="4" Classes="round star on" VerticalAlignment="Center" ToolTip.Tip="{l:T watch.remove}" AutomationProperties.Name="{l:T watch.remove}"
+                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).RemoveWatchCommand}" CommandParameter="{Binding}">
+                  <Path Classes="icon" Data="{StaticResource Icon.Star}" />
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+      <StackPanel Spacing="16" Margin="0,8,0,0" IsVisible="{Binding !Watchlist.HasItems}">
+        <TextBlock Classes="p" Text="{l:T watch.empty.hint}" MaxWidth="440" HorizontalAlignment="Left" />
+        <Button Classes="ghost" HorizontalAlignment="Left" Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:Page.Devices}"><TextBlock Text="{l:T watch.see}" /></Button>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

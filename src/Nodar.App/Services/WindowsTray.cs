@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
+using SkiaSharp;
 using static Nodar.Core.Localization.Loc;
 
 namespace Nodar.App.Services;
@@ -24,8 +26,9 @@ public sealed class WindowsTray : IDisposable
 
     private readonly WndProc _wndProc; // manter referência viva (o delegado é chamado por código nativo)
     private readonly IntPtr _hwnd;
-    private readonly IntPtr _icon;      // pequeno: bandeja
+    private IntPtr _icon;               // pequeno: desenhado pela app (ver DrawIcon)
     private readonly IntPtr _largeIcon; // grande: notificações
+    private bool _alert;
     private readonly uint _taskbarCreated;
     private string _tooltip;
     private bool _added;
@@ -55,7 +58,8 @@ public sealed class WindowsTray : IDisposable
             throw new Win32Exception(Marshal.GetLastWin32Error(), "CreateWindowEx");
 
         _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
-        (_icon, _largeIcon) = LoadAppIcons();
+        _largeIcon = LoadAppIcon();
+        _icon = CreateIcon(_alert);
         AddIcon();
     }
 
@@ -88,6 +92,67 @@ public sealed class WindowsTray : IDisposable
         data.uFlags = NIF_TIP | NIF_SHOWTIP;
         data.szTip = Truncate(tooltip, 127);
         Shell_NotifyIcon(NIM_MODIFY, ref data);
+    }
+
+    /// <summary>Dá cor à gota do ícone enquanto estiver na rede alguém por reconhecer.</summary>
+    public void SetAlert(bool alert)
+    {
+        if (_alert == alert || _disposed)
+            return;
+        _alert = alert;
+        RedrawIcon();
+    }
+
+    private void RedrawIcon()
+    {
+        var old = _icon;
+        _icon = CreateIcon(_alert);
+        if (_added)
+        {
+            var data = NewData();
+            data.uFlags = NIF_ICON;
+            data.hIcon = _icon;
+            Shell_NotifyIcon(NIM_MODIFY, ref data);
+        }
+        if (old != IntPtr.Zero)
+            DestroyIcon(old);
+    }
+
+    private static IntPtr CreateIcon(bool alert)
+    {
+        var png = DrawIcon(Math.Max(16, GetSystemMetrics(SM_CXSMICON)), IsTaskbarLight(), alert);
+        return CreateIconFromResourceEx(png, (uint)png.Length, true, 0x00030000, 0, 0, 0);
+    }
+
+    /// <summary>
+    /// O logótipo (router, rede e gota) numa só cor, a que se lê na barra de tarefas. Com alguém por reconhecer,
+    /// a gota fica a cores. A folga entre a gota e o anel é transparente.
+    /// </summary>
+    public static byte[] DrawIcon(int size, bool lightTaskbar, bool alert)
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(size, size, SKColorType.Bgra8888, SKAlphaType.Premul));
+        var canvas = surface.Canvas;
+        canvas.Clear(SKColors.Transparent);
+        canvas.Scale(size / 32f);
+        using var ink = new SKPaint { IsAntialias = true, Color = lightTaskbar ? SKColors.Black : SKColors.White };
+        using var ring = new SKPaint { IsAntialias = true, Color = ink.Color, Style = SKPaintStyle.Stroke, StrokeWidth = 4 };
+        using var clear = new SKPaint { IsAntialias = true, BlendMode = SKBlendMode.Clear };
+        canvas.DrawCircle(14.5f, 17.5f, 11, ring);
+        canvas.DrawCircle(14.5f, 17.5f, 3.9f, ink);
+        canvas.DrawCircle(23.4f, 8.6f, 8.6f, clear);
+        using var gradient = SKShader.CreateLinearGradient(new SKPoint(18, 3), new SKPoint(29, 14),
+            [new SKColor(0x4C, 0xC3, 0xF5), new SKColor(0x9F, 0x6B, 0xFF), new SKColor(0xFF, 0xA8, 0x3D)], null, SKShaderTileMode.Clamp);
+        using var drop = new SKPaint { IsAntialias = true, Color = ink.Color, Shader = alert ? gradient : null };
+        canvas.DrawCircle(23.4f, 8.6f, 6.4f, drop);
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    private static bool IsTaskbarLight()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        return key?.GetValue("SystemUsesLightTheme") is 1;
     }
 
     private void AddIcon()
@@ -143,6 +208,10 @@ public sealed class WindowsTray : IDisposable
             return IntPtr.Zero;
         }
 
+        // O Windows mudou de tema: o ícone tem de continuar a ver-se na barra de tarefas.
+        if (msg == WM_SETTINGCHANGE && Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet" && !_disposed)
+            RedrawIcon();
+
         return DefWindowProc(hwnd, msg, wParam, lParam);
     }
 
@@ -175,13 +244,17 @@ public sealed class WindowsTray : IDisposable
         }
     }
 
-    private static (IntPtr Small, IntPtr Large) LoadAppIcons()
+    private static IntPtr LoadAppIcon()
     {
         // Ícone embutido no próprio executável (ApplicationIcon).
         var path = Environment.ProcessPath;
-        if (path != null && ExtractIconEx(path, 0, out var large, out var small, 1) > 0)
-            return (small != IntPtr.Zero ? small : large, large != IntPtr.Zero ? large : small);
-        return (IntPtr.Zero, IntPtr.Zero);
+        if (path == null || ExtractIconEx(path, 0, out var large, out var small, 1) == 0)
+            return IntPtr.Zero;
+        if (large == IntPtr.Zero)
+            return small;
+        if (small != IntPtr.Zero)
+            DestroyIcon(small);
+        return large;
     }
 
     private static string Truncate(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
@@ -198,7 +271,7 @@ public sealed class WindowsTray : IDisposable
         }
         if (_icon != IntPtr.Zero)
             DestroyIcon(_icon);
-        if (_largeIcon != IntPtr.Zero && _largeIcon != _icon)
+        if (_largeIcon != IntPtr.Zero)
             DestroyIcon(_largeIcon);
         DestroyWindow(_hwnd);
     }
@@ -212,7 +285,8 @@ public sealed class WindowsTray : IDisposable
     private const uint NIIF_INFO = 0x1, NIIF_USER = 0x4, NIIF_LARGE_ICON = 0x20;
     private const uint NOTIFYICON_VERSION_4 = 4;
     private const int NIN_SELECT = 0x0400, NIN_KEYSELECT = 0x0401, NIN_BALLOONUSERCLICK = 0x0405;
-    private const int WM_CONTEXTMENU = 0x007B, WM_RBUTTONUP = 0x0205, WM_LBUTTONDBLCLK = 0x0203;
+    private const int WM_CONTEXTMENU = 0x007B, WM_RBUTTONUP = 0x0205, WM_LBUTTONDBLCLK = 0x0203, WM_SETTINGCHANGE = 0x001A;
+    private const int SM_CXSMICON = 49;
     private const uint MF_STRING = 0x0, MF_SEPARATOR = 0x800;
     private const uint TPM_RETURNCMD = 0x100, TPM_RIGHTBUTTON = 0x2, TPM_BOTTOMALIGN = 0x20;
 
@@ -272,6 +346,8 @@ public sealed class WindowsTray : IDisposable
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT point);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+    [DllImport("user32.dll")] private static extern IntPtr CreateIconFromResourceEx(byte[] bits, uint size, bool icon, uint version, int width, int height, uint flags);
     [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr icon);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
 }

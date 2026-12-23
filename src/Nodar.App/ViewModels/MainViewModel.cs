@@ -12,7 +12,7 @@ using static Nodar.Core.Localization.Loc;
 
 namespace Nodar.App.ViewModels;
 
-public enum Page { Devices, Security, History, Watchlist }
+public enum Page { Devices, Security, History, Watchlist, Options }
 
 /// <summary>
 /// Coordena a janela principal: scan, lista de dispositivos, filtros e navegação. As preferências, os avisos e as
@@ -72,7 +72,7 @@ public sealed partial class MainViewModel : ObservableObject
         RebuildWatchlist();
 
         _refreshTimer.Tick += async (_, _) => { if (!IsScanning) await ScanAsync(); };
-        _clockTimer.Tick += (_, _) => OnPropertyChanged(nameof(LastScanText));
+        _clockTimer.Tick += (_, _) => RefreshNetworkTexts();
         _clockTimer.Start();
         ConfigureRefreshTimer();
     }
@@ -134,11 +134,8 @@ public sealed partial class MainViewModel : ObservableObject
             _refreshPending = false;
             RebuildDevices();
             RebuildWatchlist();
-            OnPropertyChanged(nameof(PageTitle));
-            OnPropertyChanged(nameof(PageSubtitle));
-            OnPropertyChanged(nameof(DevicesSubtitle));
-            OnPropertyChanged(nameof(LastScanText));
-            OnPropertyChanged(nameof(ScanModeSummary));
+            RefreshNetworkTexts();
+            OnPropertyChanged(nameof(Settings));
         }, Avalonia.Threading.DispatcherPriority.Background);
     }
 
@@ -191,7 +188,7 @@ public sealed partial class MainViewModel : ObservableObject
     // ================================================================ Navegação
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDevicesPage), nameof(IsSecurityPage), nameof(IsHistoryPage), nameof(IsWatchlistPage), nameof(PageTitle), nameof(PageSubtitle))]
+    [NotifyPropertyChangedFor(nameof(IsDevicesPage), nameof(IsSecurityPage), nameof(IsHistoryPage), nameof(IsWatchlistPage), nameof(IsOptionsPage))]
     private Page _currentPage = Page.Devices;
 
     public bool IsDevicesPage => CurrentPage == Page.Devices;
@@ -199,21 +196,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsHistoryPage => CurrentPage == Page.History;
     public bool IsWatchlistPage => CurrentPage == Page.Watchlist;
 
-    public string PageTitle => CurrentPage switch
-    {
-        Page.Security => T("nav.security"),
-        Page.History => T("nav.history"),
-        Page.Watchlist => T("nav.watchlist"),
-        _ => T("nav.devices")
-    };
-
-    public string PageSubtitle => CurrentPage switch
-    {
-        Page.Security => Security.Subtitle,
-        Page.History => Plural("history.subtitle", _tracker.History.Count),
-        Page.Watchlist => Watchlist.Items.Count == 0 ? T("watch.subtitle.empty") : Plural("watch.subtitle", Watchlist.Items.Count),
-        _ => DevicesSubtitle
-    };
+    public bool IsOptionsPage => CurrentPage == Page.Options;
 
     [RelayCommand]
     private void Navigate(Page page) => CurrentPage = page;
@@ -229,22 +212,44 @@ public sealed partial class MainViewModel : ObservableObject
         _refreshTimer.Start();
     }
 
-    /// <summary>As opções de scan em texto (atualiza-se quando um scan arranca e quando o idioma muda).</summary>
-    public string ScanModeSummary => Settings.ScanModeSummary;
-
     // ================================================================ Scan
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(NetworkTitle), nameof(NetworkStatus))]
     private bool _isScanning;
 
     public bool IsIdle => !IsScanning;
 
-    [ObservableProperty] private double _scanProgress;
-    [ObservableProperty] private string _scanMessage = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StopText))]
+    private double _scanProgress;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NetworkStatus))]
+    private string _scanMessage = "";
     [ObservableProperty] private string? _vulnerabilitySourceNote;
 
     public string LastScanText => _lastScanAt == null ? T("scan.never") : F("scan.last", Visuals.Relative(_lastScanAt));
+
+    /// <summary>"Parar, 45%"</summary>
+    public string StopText => F("scan.stop", (int)ScanProgress);
+
+    /// <summary>"8 aparelhos na rede", em duas linhas.</summary>
+    public string NetworkTitle => HasScanned ? Plural("network.count", OnlineCount) : IsScanning ? T("network.searching") : T("network.none");
+
+    /// <summary>O que se está a passar: a análise em curso, o que falta responder ou há quanto tempo se analisou.</summary>
+    public string NetworkStatus => IsScanning ? ScanMessage
+        : !HasNetwork ? T("empty.noDevices.hint")
+        : Review.IsActive && Review.UnreviewedCount > 0 ? Plural("network.toAnswer", Review.UnreviewedCount)
+        : LastScanText;
+
+    private void RefreshNetworkTexts()
+    {
+        OnPropertyChanged(nameof(LastScanText));
+        OnPropertyChanged(nameof(NetworkTitle));
+        OnPropertyChanged(nameof(NetworkStatus));
+        OnPropertyChanged(nameof(StopText));
+        OnPropertyChanged(nameof(HasUnknownOnline));
+    }
 
     [RelayCommand]
     private async Task ScanAsync()
@@ -256,7 +261,6 @@ public sealed partial class MainViewModel : ObservableObject
         ScanProgress = 0;
         ScanMessage = T("scan.preparing");
         _scanCts = new CancellationTokenSource();
-        OnPropertyChanged(nameof(ScanModeSummary));
 
         var progress = new Progress<ScanProgress>(p =>
         {
@@ -307,6 +311,8 @@ public sealed partial class MainViewModel : ObservableObject
             var exposure = Exposure.ApplyScan(result);
             RebuildDevices();
             RebuildWatchlist();
+            // Na primeira análise abre-se logo o que interessa: quem falta reconhecer ou, sem ninguém, o router.
+            SelectedDevice ??= NetworkDevices.FirstOrDefault(d => d.IsUnknown) ?? NetworkDevices.FirstOrDefault();
             AnnounceChanges(update, result);
             AnnounceExposure(exposure);
         }
@@ -324,7 +330,7 @@ public sealed partial class MainViewModel : ObservableObject
             ScanMessage = "";
             _scanCts?.Dispose();
             _scanCts = null;
-            OnPropertyChanged(nameof(LastScanText));
+            RefreshNetworkTexts();
         }
     }
 
@@ -338,7 +344,7 @@ public sealed partial class MainViewModel : ObservableObject
             var item = FindItem(d);
             var name = item?.DisplayName ?? d.IpAddress;
             var detail = item != null && !Visuals.IsUnknownVendor(d.Vendor) ? item.Vendor : d.DeviceType == "Dispositivo" ? "" : Visuals.TypeLabel(d.DeviceType);
-            return $"{name} · {d.IpAddress}" + (string.IsNullOrWhiteSpace(detail) ? "" : $" · {detail}");
+            return $"{name}, {d.IpAddress}" + (string.IsNullOrWhiteSpace(detail) ? "" : $", {detail}");
         }
 
         // Dentro da app: um aviso por dispositivo (até 3).
@@ -357,7 +363,7 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var e in update.WatchedArrived)
         {
             Toast(F("event.deviceJoined", e.Watched.Name), e.IpAddress, ToastKind.Success);
-            NotifySystem(F("event.deviceJoined", e.Watched.Name), $"{e.DeviceName} · {e.IpAddress}");
+            NotifySystem(F("event.deviceJoined", e.Watched.Name), $"{e.DeviceName}, {e.IpAddress}");
         }
         foreach (var e in update.WatchedLeft)
         {
@@ -379,7 +385,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// </summary>
     internal void AnnounceReturned(IReadOnlyList<DeviceInfo> returned)
     {
-        string Line(DeviceInfo d) => $"{FindItem(d)?.DisplayName ?? d.IpAddress} · {d.IpAddress}";
+        string Line(DeviceInfo d) => $"{FindItem(d)?.DisplayName ?? d.IpAddress}, {d.IpAddress}";
 
         var suspicious = new List<DeviceInfo>();
         var unknown = new List<DeviceInfo>();
@@ -417,8 +423,8 @@ public sealed partial class MainViewModel : ObservableObject
         string Describe(PortMapping m)
         {
             var item = _allDevices.FirstOrDefault(d => d.IsOnline && d.IpAddress == m.InternalClient);
-            var target = item != null && item.DisplayName != m.InternalClient ? $"{item.DisplayName} · {m.InternalClient}" : m.InternalClient;
-            return $"{m.Protocol} {m.ExternalPort} → {target}";
+            var target = item != null && item.DisplayName != m.InternalClient ? $"{item.DisplayName}, {m.InternalClient}" : m.InternalClient;
+            return $"{m.Protocol} {m.ExternalPort}, {target}";
         }
 
         var ports = changes.NewMappings;
@@ -455,6 +461,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     public ObservableCollection<DeviceItemViewModel> Devices { get; } = [];
 
+    /// <summary>Os aparelhos ligados neste momento, para o desenho da rede (a pesquisa e os filtros não o mudam).</summary>
+    [ObservableProperty] private IReadOnlyList<DeviceItemViewModel> _networkDevices = [];
+
+    /// <summary>Está na rede alguém que o utilizador não reconheceu (dá cor ao ícone junto ao relógio).</summary>
+    public bool HasUnknownOnline => NetworkDevices.Any(d => d.IsUnknown);
+
     [ObservableProperty] private string _searchText = "";
     partial void OnSearchTextChanged(string value) => ApplyFilter();
 
@@ -467,10 +479,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool HasFilterChips => FilterChips.Count > 2; // "Todos" + pelo menos dois grupos
 
+    /// <summary>"Todos" e os estados ficam à vista; os tipos de aparelho, num menu.</summary>
+    public IReadOnlyList<FilterChipViewModel> StateChips => [.. FilterChips.Where(c => c.IsState || c.Key == DeviceFilters.All)];
+    public IReadOnlyList<FilterChipViewModel> TypeChips => [.. FilterChips.Where(c => !c.IsState && c.Key != DeviceFilters.All)];
+    public bool IsTypeFilterActive => DeviceFilters.TypeGroups.Contains(SelectedFilter);
+    public string TypeFilterLabel => IsTypeFilterActive ? T("filter." + SelectedFilter) : T("filter.type");
+
     partial void OnSelectedFilterChanged(string value)
     {
         foreach (var chip in FilterChips)
             chip.IsSelected = chip.Key == value;
+        OnPropertyChanged(nameof(IsTypeFilterActive));
+        OnPropertyChanged(nameof(TypeFilterLabel));
         ApplyFilter();
     }
 
@@ -511,34 +531,37 @@ public sealed partial class MainViewModel : ObservableObject
             chip.IsSelected = chip.Key == SelectedFilter;
         OnPropertyChanged(nameof(SelectedFilter));
         OnPropertyChanged(nameof(HasFilterChips));
+        OnPropertyChanged(nameof(StateChips));
+        OnPropertyChanged(nameof(TypeChips));
+        OnPropertyChanged(nameof(IsTypeFilterActive));
+        OnPropertyChanged(nameof(TypeFilterLabel));
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ListSelection))]
     private DeviceItemViewModel? _selectedDevice;
 
     partial void OnSelectedDeviceChanged(DeviceItemViewModel? value) => Review.Select(value);
 
     public bool HasSelection => SelectedDevice != null;
 
+    /// <summary>
+    /// A seleção vista pela lista. Quando a lista é filtrada ou refeita fica sem seleção por momentos: isso não
+    /// fecha os detalhes que o utilizador está a ver.
+    /// </summary>
+    public DeviceItemViewModel? ListSelection
+    {
+        get => SelectedDevice != null && Devices.Contains(SelectedDevice) ? SelectedDevice : null;
+        set { if (value != null) SelectedDevice = value; }
+    }
+
     [ObservableProperty] private int _onlineCount;
-    [ObservableProperty] private int _offlineCount;
-    [ObservableProperty] private int _newCount;
-    [ObservableProperty] private int _exposedServiceCount;
-    [ObservableProperty] private int _vulnerableDeviceCount;
-    [ObservableProperty] private int _vulnerabilityCount;
-    [ObservableProperty] private int _kevCount;
     [ObservableProperty] private bool _hasDevices;
     [ObservableProperty] private bool _hasScanned;
 
     public bool ShowEmptyState => HasScanned && !HasDevices && Devices.Count == 0;
     public bool ShowFirstScan => !HasScanned;
     public bool NoSearchResults => HasDevices && Devices.Count == 0;
-
-    public string DevicesSubtitle => !HasScanned
-        ? T("devices.subtitle.searching")
-        : F("devices.subtitle.online", OnlineCount) + (OfflineCount > 0 && Settings.ShowOffline ? " · " + F("devices.subtitle.offline", OfflineCount) : "") + $" · {LastScanText.ToLower(Instance.Culture)}"
-          + (Review.IsActive && Review.UnreviewedCount > 0 ? " · " + Plural("review.subtitle", Review.UnreviewedCount) : "");
 
     private void RebuildDevices()
     {
@@ -566,7 +589,6 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         var offline = _tracker.OfflineEntries().ToList();
-        OfflineCount = offline.Count;
         if (Settings.ShowOffline)
         {
             var onlineKeys = items.Select(i => i.Key).ToHashSet();
@@ -581,50 +603,47 @@ public sealed partial class MainViewModel : ObservableObject
             }
         }
 
-        // Ordem: router, este PC, com vulnerabilidades, online por IP, offline por recência.
+        // Ordem: os que faltam reconhecer, o router, este PC e os outros por IP; no fim, os desligados.
+        string[] groups = ["unanswered", "suspicious", "known", "offline"];
         _allDevices = items
-            .OrderByDescending(d => d.IsOnline)
+            .OrderBy(d => Array.IndexOf(groups, d.ListGroup))
             .ThenByDescending(d => d.IsGateway)
             .ThenByDescending(d => d.IsLocal)
             .ThenBy(d => IpSortKey(d.IpAddress))
             .ToList();
+        NetworkDevices = [.. _allDevices.Where(d => d.IsOnline)];
 
         HasScanned = source != null;
         HasDevices = _allDevices.Count > 0;
         OnlineCount = _allDevices.Count(d => d.IsOnline);
-        NewCount = _allDevices.Count(d => d.IsNew);
-        ExposedServiceCount = _allDevices.Sum(d => d.Services.Count);
-        VulnerableDeviceCount = _allDevices.Count(d => d.HasVulnerabilities);
-        VulnerabilityCount = _allDevices.Sum(d => d.Vulnerabilities.Count);
-        KevCount = _allDevices.Sum(d => d.KevCount);
-
         RebuildFilterChips();
         ApplyFilter();
-        SelectedDevice = selectedKey == null ? null : Devices.FirstOrDefault(d => d.Key == selectedKey);
+        SelectedDevice = selectedKey == null ? null : _allDevices.FirstOrDefault(d => d.Key == selectedKey);
         RebuildSecurity();
         RebuildHistory();
         Review.Refresh(_allDevices, source != null,
             [.. _tracker.History.Select(h => _tracker.Key(h.MacAddress, h.IpAddress))]);
 
-        OnPropertyChanged(nameof(DevicesSubtitle));
-        OnPropertyChanged(nameof(PageSubtitle));
+        RefreshNetworkTexts();
         OnPropertyChanged(nameof(ShowFirstScan));
     }
 
     private void ApplyFilter()
     {
-        var selected = SelectedDevice;
         Devices.Clear();
+        var group = "";
         foreach (var d in _allDevices.Where(d => d.Matches(SearchText) && DeviceFilters.Matches(d, SelectedFilter)))
+        {
+            // Antes de o utilizador começar a dizer quais são os seus, os grupos não lhe diriam nada.
+            var title = d.ListGroup == "known" && !_known.ReviewActive ? "" : T("group." + d.ListGroup);
+            d.GroupTitle = title == group ? "" : title;
+            group = title;
             Devices.Add(d);
-        if (selected != null && Devices.Contains(selected))
-            SelectedDevice = selected;
+        }
+        OnPropertyChanged(nameof(ListSelection));
         OnPropertyChanged(nameof(ShowEmptyState));
         OnPropertyChanged(nameof(NoSearchResults));
     }
-
-    [RelayCommand]
-    private void CloseDetails() => SelectedDevice = null;
 
     [RelayCommand]
     private void ToggleWatch(DeviceItemViewModel? device)
@@ -692,7 +711,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         CurrentPage = Page.Devices;
         SearchText = "";
-        SelectedDevice = Devices.FirstOrDefault(d => d.Key == device.Key);
+        SelectedDevice = _allDevices.FirstOrDefault(d => d.Key == device.Key) ?? SelectedDevice;
     }
 
     private DeviceItemViewModel? FindItem(DeviceInfo device) =>
@@ -707,16 +726,16 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void RebuildSecurity()
     {
-        Security.Update(_lastResult, _allDevices, VulnerableDeviceCount);
+        Security.Update(_lastResult, _allDevices);
         Exposure.Update(_allDevices);
+        Security.UpdateIssues(_allDevices, Exposure);
     }
 
     private void RebuildHistory() => History.Update(_allDevices);
 
     private void RebuildWatchlist()
     {
-        Watchlist.Update(_lastResult?.Devices ?? new List<DeviceInfo>());
-        OnPropertyChanged(nameof(PageSubtitle));
+        Watchlist.Update(_lastResult?.Devices ?? new List<DeviceInfo>(), History.KnownDevices);
     }
 
     [RelayCommand]

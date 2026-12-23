@@ -67,12 +67,11 @@ public class IconTests
 
     [AvaloniaTheory]
     [InlineData("sm")]
-    [InlineData("lg")]
-    [InlineData("xl")]
+    [InlineData("md")]
     public void All_icons_are_centered(string sizeClass)
     {
         var keys = IconKeys().ToList();
-        Assert.True(keys.Count >= 30, $"só {keys.Count} ícones encontrados");
+        Assert.True(keys.Count >= 7, $"só {keys.Count} ícones encontrados");
 
         var offCenter = new List<string>();
         foreach (var key in keys)

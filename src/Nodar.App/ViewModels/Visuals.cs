@@ -1,62 +1,37 @@
-using Avalonia;
-using Avalonia.Media;
+using Nodar.Core.Models;
 using Nodar.Core.Services;
 using static Nodar.Core.Localization.Loc;
 
 namespace Nodar.App.ViewModels;
 
-/// <summary>Ícones, cores e textos derivados dos dados (usados pelos ViewModels).</summary>
+/// <summary>Imagens e textos derivados dos dados (usados pelos ViewModels).</summary>
 public static class Visuals
 {
-    public static Geometry Icon(string key) =>
-        Application.Current?.TryGetResource(key, null, out var value) == true && value is Geometry g
-            ? g
-            : Geometry.Parse("M12 12 h.01");
-
-    private static IBrush Brush(string hex) => new SolidColorBrush(Color.Parse(hex));
-
-    public sealed record DeviceStyle(string IconKey, IBrush Tint, IBrush Glyph);
-
-    /// <summary>Ícone e cor por tipo de dispositivo (fundo suave + traço saturado).</summary>
-    public static DeviceStyle ForType(string type, bool isGateway, bool isLocal)
+    /// <summary>A imagem que melhor representa um aparelho (ver Assets/Devices): pelo tipo, marca e modelo.</summary>
+    public static string KindOf(DeviceInfo device, bool isGateway)
     {
-        if (isGateway) return new("Icon.Router", Brush("#267C6CFF"), Brush("#A79CFF"));
-        if (isLocal) return new("Icon.Laptop", Brush("#264C8DFF"), Brush("#7FB0FF"));
+        if (isGateway) return "router";
+        if (device.IsLocalDevice) return "laptop";
 
-        return type switch
+        var about = $" {device.Vendor} {device.Model} {device.ModelId} {device.FriendlyName} {device.Hostname} ".ToLowerInvariant();
+        bool Has(params string[] words) => words.Any(about.Contains);
+        return device.DeviceType switch
         {
-            "Router" => new("Icon.Router", Brush("#267C6CFF"), Brush("#A79CFF")),
-            "Computador" => new("Icon.Computer", Brush("#264C8DFF"), Brush("#7FB0FF")),
-            "Apple" => new("Icon.Phone", Brush("#26E5E7EB"), Brush("#E5E7EB")),
-            "Telemóvel" => new("Icon.Phone", Brush("#2634D399"), Brush("#6EE7B7")),
-            "TV" => new("Icon.Tv", Brush("#26F472B6"), Brush("#F9A8D4")),
-            "Impressora" => new("Icon.Printer", Brush("#26FBBF24"), Brush("#FCD34D")),
-            "Servidor" => new("Icon.Server", Brush("#2622D3EE"), Brush("#67E8F9")),
-            "Smart Home" => new("Icon.Home", Brush("#26FB923C"), Brush("#FDBA74")),
-            "Consola" => new("Icon.Gamepad", Brush("#26A78BFA"), Brush("#C4B5FD")),
-            "Câmara" => new("Icon.Camera", Brush("#26F87171"), Brush("#FCA5A5")),
-            "Virtual" => new("Icon.Cube", Brush("#2694A3B8"), Brush("#CBD5E1")),
-            _ => new("Icon.Chip", Brush("#1AFFFFFF"), Brush("#A1A7B5"))
+            "Router" => "router",
+            "Computador" => "laptop",
+            "Apple" when Has("macbook", "imac", "mac mini", "macmini", "mac studio") => "laptop",
+            "Apple" when Has("apple tv", "appletv") => "tv",
+            "Apple" or "Telemóvel" => Has("ipad", "tablet", "galaxy tab", "galaxy-tab") ? "tablet" : "phone",
+            "TV" => "tv",
+            "Impressora" => "printer",
+            "Servidor" => Has("raspberry", "arduino", "orange pi") ? "board" : "nas",
+            "Smart Home" => "bulb",
+            "Consola" => Has("nintendo", "switch", "steam deck", "steamdeck") ? "handheld" : Has("sony", "playstation", "ps4", "ps5") ? "ps5" : "console",
+            "Câmara" => "camera",
+            "Virtual" => "cube",
+            _ => "orb"
         };
     }
-
-    public static IBrush SeverityBrush(string severity) => severity switch
-    {
-        "Critical" => Brush("#FF4D6D"),
-        "High" => Brush("#FB923C"),
-        "Medium" => Brush("#FBBF24"),
-        "Low" => Brush("#34D399"),
-        _ => Brush("#6B7180")
-    };
-
-    public static IBrush SeveritySoftBrush(string severity) => severity switch
-    {
-        "Critical" => Brush("#26FF4D6D"),
-        "High" => Brush("#26FB923C"),
-        "Medium" => Brush("#26FBBF24"),
-        "Low" => Brush("#2634D399"),
-        _ => Brush("#1AFFFFFF")
-    };
 
     public static string SeverityLabel(string severity) => severity switch
     {
@@ -64,7 +39,7 @@ public static class Visuals
         _ => T("severity.Unknown")
     };
 
-    /// <summary>Tipos de dispositivo do Core (guardados no histórico em português) → texto no idioma atual.</summary>
+    /// <summary>Tipos de aparelho do Core (guardados no histórico em português) → texto no idioma atual.</summary>
     public static string TypeLabel(string type) => Nodar.Core.Localization.Loc.DeviceType(type);
 
     /// <summary>Fabricantes "sentinela" do Core (desconhecido, endereço privado, router) → texto no idioma atual.</summary>
@@ -92,19 +67,35 @@ public static class Visuals
         _ => 0
     };
 
-    public static readonly IBrush OnlineBrush = Brush("#34D399");
-    public static readonly IBrush OfflineBrush = Brush("#6B7180");
-
     /// <summary>"agora" / "now", "há 5 min" / "5 min ago", …, ou a data.</summary>
     public static string Relative(DateTime? when, DateTime? now = null)
     {
         if (when == null)
-            return "—";
+            return "";
         var delta = (now ?? DateTime.Now) - when.Value;
         if (delta.TotalSeconds < 60) return T("time.now");
         if (delta.TotalMinutes < 60) return F("time.minutesAgo", (int)delta.TotalMinutes);
         if (delta.TotalHours < 24) return F("time.hoursAgo", (int)delta.TotalHours);
         if (delta.TotalDays < 30) return F("time.daysAgo", (int)delta.TotalDays);
         return when.Value.ToString("d", Instance.Culture);
+    }
+
+    /// <summary>"Hoje", "Ontem" ou a data por extenso.</summary>
+    public static string Day(DateTime when, DateTime? now = null)
+    {
+        var today = (now ?? DateTime.Now).Date;
+        if (when.Date == today) return T("time.today");
+        if (when.Date == today.AddDays(-1)) return T("time.yesterday");
+        return when.ToString(Instance.Language == "pt" ? "d 'de' MMMM" : "d MMMM", Instance.Culture);
+    }
+
+    /// <summary>"hoje às 19:08", "ontem às 9:30" ou a data.</summary>
+    public static string Moment(DateTime when, DateTime? now = null)
+    {
+        var today = (now ?? DateTime.Now).Date;
+        var time = when.ToString("HH:mm", Instance.Culture);
+        if (when.Date == today) return F("time.todayAt", time);
+        if (when.Date == today.AddDays(-1)) return F("time.yesterdayAt", time);
+        return when.ToString("d", Instance.Culture);
     }
 }

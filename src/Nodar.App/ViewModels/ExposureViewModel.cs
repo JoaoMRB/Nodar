@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nodar.Core.Models;
@@ -87,8 +86,7 @@ public sealed partial class ExposureViewModel : ObservableObject
     [ObservableProperty] private string _upnpDetail = "";
     [ObservableProperty] private string _upnpExternal = "";
     [ObservableProperty] private bool _hasUpnpExternal;
-    [ObservableProperty] private IBrush _upnpBrush = Visuals.SeverityBrush("None");
-    [ObservableProperty] private IBrush _upnpSoftBrush = Visuals.SeveritySoftBrush("None");
+    [ObservableProperty] private bool _isUpnpRisky;
 
     /// <summary>Há algo que o utilizador deve ver já (portas sensíveis abertas ou o router a ser imitado).</summary>
     [ObservableProperty] private bool _needsAttention;
@@ -118,20 +116,18 @@ public sealed partial class ExposureViewModel : ObservableObject
 
         var active = _upnp.Mappings.Count(m => m.Enabled);
         var sensitive = PortMappings.Count(m => m.IsSensitive);
-        var (headline, detail, severity) = _upnp.Status switch
+        var (headline, detail) = _upnp.Status switch
         {
-            UpnpStatus.Ok when active == 0 => (T("upnp.none"), T("upnp.none.hint"), "Low"),
+            UpnpStatus.Ok when active == 0 => (T("upnp.none"), T("upnp.none.hint")),
             UpnpStatus.Ok => (Plural("upnp.count", active),
-                sensitive > 0 ? Plural("upnp.sensitive", sensitive) : T("upnp.count.hint"),
-                sensitive > 0 ? "Critical" : "Medium"),
-            UpnpStatus.NotFound => (T("upnp.notFound"), T("upnp.notFound.hint"), "Low"),
-            UpnpStatus.ListingRefused => (T("upnp.refused"), T("upnp.refused.hint"), "None"),
-            _ => (T("upnp.failed"), T("upnp.failed.hint"), "None")
+                sensitive > 0 ? Plural("upnp.sensitive", sensitive) : T("upnp.count.hint")),
+            UpnpStatus.NotFound => (T("upnp.notFound"), T("upnp.notFound.hint")),
+            UpnpStatus.ListingRefused => (T("upnp.refused"), T("upnp.refused.hint")),
+            _ => (T("upnp.failed"), T("upnp.failed.hint"))
         };
         UpnpHeadline = headline;
         UpnpDetail = _upnp.Truncated ? detail + " " + T("upnp.truncated") : detail;
-        UpnpBrush = Visuals.SeverityBrush(severity);
-        UpnpSoftBrush = Visuals.SeveritySoftBrush(severity);
+        IsUpnpRisky = sensitive > 0;
         HasUpnpExternal = _upnp.ExternalIp != null;
         UpnpExternal = _upnp.ExternalIp == null ? "" : F("upnp.external", _upnp.ExternalIp);
         RefreshAttention(sensitive);
@@ -145,8 +141,6 @@ public sealed partial class ExposureViewModel : ObservableObject
     [ObservableProperty] private bool _hasGatewayAlert;
     [ObservableProperty] private string _gatewayAlertTitle = "";
     [ObservableProperty] private string _gatewayAlertText = "";
-    [ObservableProperty] private IBrush _gatewayAlertBrush = Visuals.SeverityBrush("Medium");
-    [ObservableProperty] private IBrush _gatewayAlertSoftBrush = Visuals.SeveritySoftBrush("Medium");
 
     private void RenderGateway()
     {
@@ -154,9 +148,6 @@ public sealed partial class ExposureViewModel : ObservableObject
         if (_alert is not { } alert)
             return;
 
-        var severity = alert.IsStrong ? "Critical" : "Medium";
-        GatewayAlertBrush = Visuals.SeverityBrush(severity);
-        GatewayAlertSoftBrush = Visuals.SeveritySoftBrush(severity);
         GatewayAlertTitle = alert.IsStrong ? T("gateway.strong.title") : T("gateway.weak.title");
         GatewayAlertText = alert.IsStrong
             ? F("gateway.strong.text", alert.GatewayIp, alert.NewMac, NameOf(alert.OtherDeviceIp!), alert.KnownMac)
@@ -193,8 +184,7 @@ public sealed partial class ExposureViewModel : ObservableObject
     [ObservableProperty] private string _internetHeadline = "";
     [ObservableProperty] private string _internetDetail = "";
     [ObservableProperty] private string _internetChecked = "";
-    [ObservableProperty] private IBrush _internetBrush = Visuals.SeverityBrush("None");
-    [ObservableProperty] private IBrush _internetSoftBrush = Visuals.SeveritySoftBrush("None");
+    [ObservableProperty] private bool _isInternetRisky;
 
     public string InternetButtonText => IsCheckingInternet ? T("internet.checking")
         : _internet == null ? T("internet.check") : T("internet.recheck");
@@ -240,20 +230,17 @@ public sealed partial class ExposureViewModel : ObservableObject
         HasInternetPorts = InternetPorts.Count > 0;
         HasInternetVulns = InternetVulns.Count > 0;
 
-        var sensitive = InternetPorts.Any(p => p.IsSensitive);
-        var (headline, detail, severity) = seen.Status switch
+        IsInternetRisky = InternetPorts.Any(p => p.IsSensitive);
+        var (headline, detail) = seen.Status switch
         {
             InternetCheckStatus.Ok => (Plural("internet.headline.ports", seen.Ports.Count, seen.Ip),
-                seen.Vulns.Count > 0 ? Plural("internet.vulns", seen.Vulns.Count) : T("internet.ports.hint"),
-                sensitive ? "Critical" : seen.Vulns.Count > 0 ? "High" : "Medium"),
-            InternetCheckStatus.NothingSeen => (F("internet.nothing", seen.Ip), T("internet.nothing.hint"), "Low"),
-            InternetCheckStatus.NotPublic => (F("internet.notPublic", seen.Ip), T("internet.notPublic.hint"), "Low"),
-            _ => (T("internet.failed"), T("internet.failed.hint"), "None")
+                seen.Vulns.Count > 0 ? Plural("internet.vulns", seen.Vulns.Count) : T("internet.ports.hint")),
+            InternetCheckStatus.NothingSeen => (F("internet.nothing", seen.Ip), T("internet.nothing.hint")),
+            InternetCheckStatus.NotPublic => (F("internet.notPublic", seen.Ip), T("internet.notPublic.hint")),
+            _ => (T("internet.failed"), T("internet.failed.hint"))
         };
         InternetHeadline = headline;
         InternetDetail = detail;
-        InternetBrush = Visuals.SeverityBrush(severity);
-        InternetSoftBrush = Visuals.SeveritySoftBrush(severity);
         InternetChecked = F("internet.checked", Visuals.Relative(seen.CheckedAt));
     }
 }
@@ -282,7 +269,7 @@ public sealed class PortMappingItemViewModel
     /// <summary>Quem recebe: o nome do dispositivo (se for conhecido) e o endereço e porta de destino.</summary>
     public string Target => string.IsNullOrWhiteSpace(_deviceName) || _deviceName == _mapping.InternalClient
         ? $"{_mapping.InternalClient}:{_mapping.InternalPort}"
-        : $"{_deviceName} · {_mapping.InternalClient}:{_mapping.InternalPort}";
+        : $"{_deviceName}, {_mapping.InternalClient}:{_mapping.InternalPort}";
 
     /// <summary>O que o router diz que é (a aplicação que pediu) ou, sem isso, o nome da porta.</summary>
     public string Purpose => !string.IsNullOrWhiteSpace(_mapping.Description)
@@ -307,28 +294,24 @@ public sealed class PortMappingItemViewModel
             var seen = _since == null ? "" : F("upnp.firstSeen", Visuals.Relative(_since));
             if (_mapping.LeaseSeconds <= 0)
                 return seen;
-            return seen.Length == 0 ? T("upnp.temporary") : $"{seen} · {T("upnp.temporary")}";
+            return seen.Length == 0 ? T("upnp.temporary") : $"{seen}. {T("upnp.temporary")}";
         }
     }
 
-    public string Severity => IsDisabled ? "None" : IsSensitive ? "Critical" : "Medium";
-    public IBrush Brush => Visuals.SeverityBrush(Severity);
-    public IBrush SoftBrush => Visuals.SeveritySoftBrush(Severity);
+    public string DeviceIp => _mapping.InternalClient;
+    public string Service => _sensitiveService ?? "";
 }
 
 /// <summary>Uma porta que o Shodan viu aberta no endereço público.</summary>
 public sealed class InternetPortItemViewModel(int port, bool viaUpnp)
 {
     public int Port => port;
-    public string Name => ExposureAdvice.PortName(port) is { } name ? $"{port} · {name}" : port.ToString();
+    public string Name => ExposureAdvice.PortName(port) is { } name ? $"{port} {name}" : port.ToString();
     public bool IsSensitive => ExposureAdvice.SensitiveService(port) != null;
     public bool ViaUpnp => viaUpnp;
 
     /// <summary>De onde vem a porta aberta: se o router a abriu por UPnP, sabe-se; se não, é redirecionamento manual ou gestão do router.</summary>
     public string Origin => viaUpnp ? T("internet.port.upnp") : T("internet.port.other");
-
-    public IBrush Brush => Visuals.SeverityBrush(IsSensitive ? "Critical" : "Medium");
-    public IBrush SoftBrush => Visuals.SeveritySoftBrush(IsSensitive ? "Critical" : "Medium");
 }
 
 public sealed class CveLinkItemViewModel(string cve)

@@ -35,7 +35,7 @@ public class TlsViewModelTests
     {
         TlsAnalyzer.MarkShared(devices.Select(d => d.Device));
         var vm = new SecurityViewModel();
-        vm.Update(new ScanResult { Devices = [.. devices.Select(d => d.Device)] }, devices, 0);
+        vm.Update(new ScanResult { Devices = [.. devices.Select(d => d.Device)] }, devices);
         return vm;
     }
 
@@ -52,11 +52,11 @@ public class TlsViewModelTests
         Assert.Equal(Loc.Plural("tls.count", 2), vm.TlsHeadline);
 
         var legacy = vm.TlsFindings.Single(f => f.Title == Loc.T("tls.legacy"));
-        Assert.Equal("impressora · 192.168.1.12:443", legacy.Where);
+        Assert.Equal("impressora, 192.168.1.12:443", legacy.Where);
         Assert.Contains("TLS 1.0, TLS 1.1", legacy.Detail);
 
         var expired = vm.TlsFindings.Single(f => f.Title == Loc.T("tls.expired"));
-        Assert.Equal("nas · 192.168.1.52:8443", expired.Where);
+        Assert.Equal("nas, 192.168.1.52:8443", expired.Where);
         Assert.True(vm.TlsFindings[0].SeverityRank >= vm.TlsFindings[1].SeverityRank);
     }
 
@@ -112,7 +112,7 @@ public class TlsViewModelTests
             var (headlineEn, titleEn) = (vm.TlsHeadline, vm.TlsFindings[0].Title);
 
             Loc.Instance.Language = "pt";
-            vm.Update(new ScanResult { Devices = [devices[0].Device] }, devices, 0);
+            vm.Update(new ScanResult { Devices = [devices[0].Device] }, devices);
 
             Assert.NotEqual(headlineEn, vm.TlsHeadline);
             Assert.NotEqual(titleEn, vm.TlsFindings[0].Title);

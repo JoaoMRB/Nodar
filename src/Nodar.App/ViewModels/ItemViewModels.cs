@@ -1,4 +1,3 @@
-using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nodar.Core.Models;
 using Nodar.Core.Monitoring;
@@ -21,11 +20,7 @@ public sealed partial class DeviceItemViewModel : ObservableObject
         IsOnline = isOnline;
         _isWatched = isWatched;
 
-        var style = Visuals.ForType(device.DeviceType, isGateway, device.IsLocalDevice);
-        Icon = Visuals.Icon(style.IconKey);
-        IconTint = style.Tint;
-        IconGlyph = style.Glyph;
-
+        Kind = Visuals.KindOf(device, isGateway);
         Services = device.Services.Select(s => new ServiceItemViewModel(s)).ToList();
         Vulnerabilities = device.Vulnerabilities
             .Select(v => new VulnerabilityItemViewModel(v, DisplayName, device.IpAddress))
@@ -33,7 +28,7 @@ public sealed partial class DeviceItemViewModel : ObservableObject
         Events = (history?.Events ?? [])
             .OrderByDescending(e => e.Timestamp)
             .Take(12)
-            .Select(e => new HistoryEventViewModel(e, DisplayName))
+            .Select(e => new HistoryEventViewModel(e, DisplayName, this))
             .ToList();
     }
 
@@ -66,8 +61,23 @@ public sealed partial class DeviceItemViewModel : ObservableObject
     };
 
     public bool HasTrustBadge => Attention != DeviceAttention.None;
-    public IBrush TrustBadgeBrush => Visuals.SeverityBrush(Attention == DeviceAttention.Suspicious ? "Critical" : "Medium");
-    public IBrush TrustBadgeSoftBrush => Visuals.SeveritySoftBrush(Attention == DeviceAttention.Suspicious ? "Critical" : "Medium");
+
+    /// <summary>O utilizador disse que não o reconhece, ou ainda não respondeu: aparece a cores.</summary>
+    public bool IsUnknown => HasTrustBadge;
+    public bool IsSuspicious => Attention == DeviceAttention.Suspicious;
+    public bool IsMine => Trust == DeviceTrust.Known;
+    /// <summary>Falta dizer se é seu.</summary>
+    public bool IsUnanswered => Trust == DeviceTrust.Unreviewed;
+    public string Question => History?.FirstSeenAt is { } first ? F("review.question", Visuals.Moment(first)) : T("review.question.plain");
+
+    /// <summary>Título do grupo, só no primeiro aparelho de cada grupo da lista.</summary>
+    [ObservableProperty] private string _groupTitle = "";
+    public string ListGroup => !IsOnline ? "offline" : Attention switch
+    {
+        DeviceAttention.Unknown => "unanswered",
+        DeviceAttention.Suspicious => "suspicious",
+        _ => "known"
+    };
 
     public string DisplayName =>
         !string.IsNullOrWhiteSpace(CustomName) ? CustomName :
@@ -81,7 +91,16 @@ public sealed partial class DeviceItemViewModel : ObservableObject
     public string MacAddress => string.IsNullOrWhiteSpace(Device.MacAddress) ? "—" : Device.MacAddress;
     public string Vendor => Visuals.VendorLabel(Device.Vendor);
     public string TypeLabel => IsGateway ? T("type.Router") : Device.IsLocalDevice ? T("type.thisComputer") : Visuals.TypeLabel(Device.DeviceType);
-    public string Subtitle => $"{Device.IpAddress}  ·  {(!string.IsNullOrWhiteSpace(Device.Model) ? Device.Model : Visuals.IsUnknownVendor(Device.Vendor) ? TypeLabel : Vendor)}";
+    /// <summary>O modelo, a marca ou, sem isso, o tipo.</summary>
+    public string What => !string.IsNullOrWhiteSpace(Device.Model) ? Device.Model : Visuals.IsUnknownVendor(Device.Vendor) ? TypeLabel : Vendor;
+    public string Summary => IsOnline ? What : $"{What}, {StatusText.ToLower(Instance.Culture)}";
+
+    /// <summary>A segunda linha na lista: o mais importante que há a dizer do aparelho.</summary>
+    public string ListLine => IsAtRisk ? Plural("badge.exploited", KevCount)
+        : HasVulnerabilities ? Plural("badge.flaws", Vulnerabilities.Count)
+        : !IsOnline ? StatusText
+        : IsLocal ? T("net.thisPc")
+        : What;
     public string Hostname => string.IsNullOrWhiteSpace(Device.Hostname) ? "—" : Device.Hostname;
     public string Model => string.IsNullOrWhiteSpace(Device.Model) ? "—"
         : !string.IsNullOrWhiteSpace(Device.ModelId) && Device.ModelId != Device.Model ? $"{Device.Model} ({Device.ModelId})"
@@ -90,19 +109,17 @@ public sealed partial class DeviceItemViewModel : ObservableObject
         ? "—"
         : F("details.osConfidence", Device.OperatingSystem, Visuals.ConfidenceLabel(Device.OSConfidence));
 
-    public Geometry Icon { get; }
-    public IBrush IconTint { get; }
-    public IBrush IconGlyph { get; }
+    /// <summary>A imagem que o representa (ver <see cref="Visuals.KindOf"/>).</summary>
+    public string Kind { get; }
 
     public bool IsGateway { get; }
     public bool IsLocal => Device.IsLocalDevice;
     public bool IsOnline { get; }
-    public IBrush StatusBrush => IsOnline ? Visuals.OnlineBrush : Visuals.OfflineBrush;
     public string StatusText => IsOnline ? T("status.online") : F("status.offlineSince", Visuals.Relative(History?.LastLeftAt ?? History?.SeenAt));
 
     /// <summary>Apareceu pela primeira vez nas últimas 24 h (depois do primeiro scan de sempre).</summary>
     public bool IsNew { get; }
-    public string FirstSeen => History?.FirstSeenAt is { } f ? f.ToString("g", Instance.Culture) : "—";
+    public string FirstSeen => History?.FirstSeenAt is { } f ? Visuals.Moment(f) : "—";
     public string LastSeen => IsOnline ? T("time.now") : Visuals.Relative(History?.SeenAt);
 
     [ObservableProperty]
@@ -111,24 +128,36 @@ public sealed partial class DeviceItemViewModel : ObservableObject
     // Portas e serviços
     public IReadOnlyList<ServiceItemViewModel> Services { get; }
     public bool HasServices => Services.Count > 0;
-    public int OpenPortCount => string.IsNullOrWhiteSpace(Device.OpenPorts) ? 0 : Device.OpenPorts.Split(',').Length;
-    public bool HasOpenPorts => OpenPortCount > 0;
-    public string PortsText => Plural("badge.ports", OpenPortCount);
 
     // Vulnerabilidades
     public IReadOnlyList<VulnerabilityItemViewModel> Vulnerabilities { get; }
     public bool HasVulnerabilities => Vulnerabilities.Count > 0;
     public int KevCount => Vulnerabilities.Count(v => v.IsKnownExploited);
-    public string TopSeverity => Device.Vulnerabilities
-        .OrderByDescending(v => Visuals.SeverityRank(v.Severity))
-        .Select(v => v.Severity)
-        .FirstOrDefault() ?? "";
-    public IBrush TopSeverityBrush => Visuals.SeverityBrush(TopSeverity);
-    public IBrush TopSeveritySoftBrush => Visuals.SeveritySoftBrush(TopSeverity);
-    public string VulnBadgeText => KevCount > 0
-        ? F("badge.cve", Vulnerabilities.Count) + " · " + Plural("badge.exploited", KevCount)
-        : F("badge.cve", Vulnerabilities.Count);
+    /// <summary>Tem falhas que já foram usadas em ataques.</summary>
+    public bool IsAtRisk => KevCount > 0;
+    public string VulnerabilitiesTitle => Plural("badge.flaws", Vulnerabilities.Count);
+    /// <summary>As mais graves; as outras estão na página Segurança.</summary>
+    public IReadOnlyList<VulnerabilityItemViewModel> TopVulnerabilities =>
+        [.. Vulnerabilities.OrderByDescending(v => v.IsKnownExploited).ThenByDescending(v => v.ScoreValue).Take(5)];
+    public bool HasMoreVulnerabilities => Vulnerabilities.Count > 5;
     public bool MayBeBackported => Device.Vulnerabilities.Any(v => v.MayBeBackported);
+
+    /// <summary>O que se sabe do aparelho, sem as linhas que ficariam vazias.</summary>
+    public IReadOnlyList<DeviceFact> Facts => [.. new[]
+    {
+        new DeviceFact(T("details.ip"), IpAddress, true),
+        new DeviceFact(T("details.mac"), MacAddress, true),
+        new DeviceFact(T("details.host"), Hostname),
+        new DeviceFact(T("details.type"), TypeLabel),
+        new DeviceFact(T("details.vendor"), Vendor),
+        new DeviceFact(T("details.model"), Model),
+        new DeviceFact(T("details.os"), OperatingSystem),
+        new DeviceFact(T("details.firstSeen"), FirstSeen),
+        new DeviceFact(T("details.lastSeen"), IsOnline ? "" : LastSeen)
+    }.Where(f => f.Value is not ("" or "—"))];
+
+    /// <summary>"Visto desde 6/11/2026, desligado há 2 h"</summary>
+    public string SeenLine => (FirstSeen == "—" ? "" : F("history.since", FirstSeen) + ", ") + (IsOnline ? T("status.online") : StatusText).ToLower(Instance.Culture);
 
     public IReadOnlyList<HistoryEventViewModel> Events { get; }
     public bool HasEvents => Events.Count > 0;
@@ -146,6 +175,9 @@ public sealed partial class DeviceItemViewModel : ObservableObject
         return host;
     }
 }
+
+/// <summary>Uma linha de dados de um aparelho.</summary>
+public sealed record DeviceFact(string Label, string Value, bool CanCopy = false);
 
 public sealed class ServiceItemViewModel(ServiceInfo service)
 {
@@ -175,7 +207,7 @@ public sealed class ServiceItemViewModel(ServiceInfo service)
 
     public bool HasCheck => CheckText.Length > 0;
 
-    /// <summary>"TLS 1.3 · autoassinado · válido até 2038" e, se for o caso, os protocolos antigos que aceita.</summary>
+    /// <summary>"TLS 1.3, autoassinado, válido até 2038" e, se for o caso, os protocolos antigos que aceita.</summary>
     public string TlsText
     {
         get
@@ -190,18 +222,11 @@ public sealed class ServiceItemViewModel(ServiceInfo service)
             };
             if (tls.LegacyProtocols.Count > 0)
                 parts.Add(F("tls.accepts", string.Join(", ", tls.LegacyProtocols)));
-            return string.Join(" · ", parts.Where(p => p.Length > 0));
+            return string.Join(", ", parts.Where(p => p.Length > 0));
         }
     }
 
     public bool HasTls => service.Tls != null;
-
-    public IBrush CheckBrush => service.VulnerabilityCheck switch
-    {
-        VulnerabilityCheckStatus.Checked => Visuals.OnlineBrush,
-        VulnerabilityCheckStatus.CheckedWithStaleData or VulnerabilityCheckStatus.SourceUnavailable => Visuals.SeverityBrush("Medium"),
-        _ => Visuals.OfflineBrush
-    };
 }
 
 public sealed class VulnerabilityItemViewModel(VulnerabilityInfo vuln, string deviceName, string deviceIp)
@@ -212,17 +237,15 @@ public sealed class VulnerabilityItemViewModel(VulnerabilityInfo vuln, string de
     public string DeviceName => deviceName;
     public string DeviceIp => deviceIp;
     public string Where => F("vuln.where", vuln.Product, vuln.DetectedVersion, vuln.Port);
-    public string WhereWithDevice => $"{deviceName} · {Where}";
+    public string WhereWithDevice => $"{deviceName}, {Where}";
     public string Description => vuln.Description;
     public string Severity => vuln.Severity;
     public string SeverityLabel => Visuals.SeverityLabel(vuln.Severity);
-    public IBrush SeverityBrush => Visuals.SeverityBrush(vuln.Severity);
-    public IBrush SeveritySoftBrush => Visuals.SeveritySoftBrush(vuln.Severity);
     public int SeverityRank => Visuals.SeverityRank(vuln.Severity);
     public string Score => vuln.CvssScore is { } s ? s.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : "—";
     public double ScoreValue => vuln.CvssScore ?? -1;
     public bool IsKnownExploited => vuln.IsKnownExploited;
-    public string KevText => vuln.KnownRansomwareUse ? T("vuln.exploitedRansomware") : T("security.exploited");
+    public string KevText => vuln.KnownRansomwareUse ? T("vuln.exploitedRansomware") : T("vuln.exploited");
     public bool MayBeBackported => vuln.MayBeBackported;
 }
 
@@ -259,47 +282,53 @@ public sealed class TlsFindingItemViewModel(TlsFinding finding, string deviceNam
         }
     }
 
-    public string Where => $"{deviceName} · {deviceIp}:{finding.Port}";
+    public string Where => $"{deviceName}, {deviceIp}:{finding.Port}";
     public string Severity => finding.Severity;
     public string SeverityLabel => Visuals.SeverityLabel(finding.Severity);
     public int SeverityRank => Visuals.SeverityRank(finding.Severity);
-    public IBrush SeverityBrush => Visuals.SeverityBrush(finding.Severity);
-    public IBrush SeveritySoftBrush => Visuals.SeveritySoftBrush(finding.Severity);
+    public bool IsShared => finding.Kind == TlsFindingKind.SharedCertificate;
+    public string DeviceIp => deviceIp;
 }
 
-public sealed class HistoryEventViewModel(DeviceHistoryEvent e, string deviceName)
+public sealed class HistoryEventViewModel(DeviceHistoryEvent e, string deviceName, DeviceItemViewModel? device = null)
 {
     public DateTime Timestamp => e.Timestamp;
     public string DeviceName => deviceName;
     public bool IsArrival => e.EventType == DeviceHistoryEventType.Seen;
     public string Title => IsArrival ? T("event.joined") : T("event.left");
-    public string TitleWithDevice => IsArrival ? F("event.deviceJoined", deviceName) : F("event.deviceLeft", deviceName);
-    public string When => e.Timestamp.ToString(Instance.Language == "pt" ? "dd/MM HH:mm" : "MMM d, HH:mm", Instance.Culture);
-    public string Relative => Visuals.Relative(e.Timestamp);
-    public Geometry Icon => Visuals.Icon(IsArrival ? "Icon.ArrowIn" : "Icon.ArrowOut");
-    public IBrush Brush => IsArrival ? Visuals.OnlineBrush : Visuals.OfflineBrush;
+    public string Action => IsArrival ? T("history.joined") : T("history.left");
+    public string When => $"{Visuals.Day(e.Timestamp)}, {Time}";
+    public string Time => e.Timestamp.ToString("HH:mm", Instance.Culture);
+    public string Kind => device?.Kind ?? "orb";
+    public bool IsUnknown => device?.IsUnknown == true;
+
+    /// <summary>"Hoje", "Ontem"…, só no primeiro acontecimento de cada dia.</summary>
+    public string DayTitle { get; init; } = "";
 }
 
 public sealed partial class WatchItemViewModel : ObservableObject
 {
     private readonly Action _save;
+    private readonly DeviceItemViewModel? _device;
 
-    public WatchItemViewModel(WatchedDevice watched, bool isOnline, Action save)
+    public WatchItemViewModel(WatchedDevice watched, bool isOnline, Action save, DeviceItemViewModel? device = null)
     {
         Model = watched;
         IsOnline = isOnline;
+        Kind = device?.Kind ?? "orb";
+        IsUnknown = device?.IsUnknown == true;
+        _device = device;
         _save = save;
         _notifyOnEnter = watched.NotifyOnEnter;
         _notifyOnLeave = watched.NotifyOnLeave;
     }
 
     public WatchedDevice Model { get; }
-    public string Name => Model.Name;
-    public string Details => string.Join("  ·  ", new[] { Model.IpAddress, Model.MacAddress }.Where(s => !string.IsNullOrWhiteSpace(s) && s != "—"));
+    public string Name => _device?.DisplayName ?? Model.Name;
+    public string Kind { get; }
+    public bool IsUnknown { get; }
     public bool IsOnline { get; }
-    public IBrush StatusBrush => IsOnline ? Visuals.OnlineBrush : Visuals.OfflineBrush;
-    public string StatusText => IsOnline ? T("status.online") : T("status.offline");
-    public string Since => F("watch.since", Model.AddedAt.ToString("d", Instance.Culture));
+    public string StatusText => $"{(IsOnline ? T("status.online") : T("status.offline"))}, {F("watch.since", Model.AddedAt.ToString("d", Instance.Culture))}";
 
     [ObservableProperty] private bool _notifyOnEnter;
     [ObservableProperty] private bool _notifyOnLeave;
@@ -324,20 +353,5 @@ public sealed class ToastViewModel(string title, string message, ToastKind kind)
     public string Title => title;
     public string Message => message;
     public bool HasMessage => !string.IsNullOrWhiteSpace(message);
-
-    public Geometry Icon => Visuals.Icon(kind switch
-    {
-        ToastKind.Success => "Icon.Check",
-        ToastKind.Warning => "Icon.Alert",
-        ToastKind.Danger => "Icon.Alert",
-        _ => "Icon.Sparkle"
-    });
-
-    public IBrush Brush => kind switch
-    {
-        ToastKind.Success => Visuals.OnlineBrush,
-        ToastKind.Warning => Visuals.SeverityBrush("Medium"),
-        ToastKind.Danger => Visuals.SeverityBrush("Critical"),
-        _ => new SolidColorBrush(Color.Parse("#A79CFF"))
-    };
+    public bool IsDanger => kind == ToastKind.Danger;
 }

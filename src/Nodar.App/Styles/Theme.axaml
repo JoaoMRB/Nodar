@@ -2,89 +2,108 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!--
-    Nodar · tokens visuais
-    Escuro, translúcido (Mica/Acrylic), acento violeta→azul. Superfícies são camadas brancas de baixa opacidade
-    sobre o fundo translúcido, com contornos subtis e sombras suaves.
+    As cores da app, nos dois temas (as mesmas do site). Só há preto, branco e prata. As cores vivas são das imagens
+    e pertencem a quem o utilizador não reconhece; o vermelho, ao que está em risco.
   -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="BgBrush" Color="#000000" />
+      <SolidColorBrush x:Key="SideBrush" Color="#101113" />
+      <SolidColorBrush x:Key="SelectedBrush" Color="#232528" />
+      <SolidColorBrush x:Key="InkBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="MutedBrush" Color="#A3A7AD" />
+      <SolidColorBrush x:Key="LineBrush" Color="#33363A" />
+      <SolidColorBrush x:Key="RedBrush" Color="#FF9A8A" />
+      <SolidColorBrush x:Key="FloorBrush" Color="#08090A" />
+      <!-- Controlos do tema Fluent (caixas de texto e de escolha, menus) com as mesmas cores -->
+      <StaticResource x:Key="ComboBoxBackground" ResourceKey="SideBrush" />
+      <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="SideBrush" />
+      <StaticResource x:Key="TextControlBackground" ResourceKey="SideBrush" />
+      <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="SideBrush" />
+      <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="SideBrush" />
+      <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="SideBrush" />
+      <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="SideBrush" />
+      <StaticResource x:Key="ToolTipBackground" ResourceKey="SideBrush" />
+      <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="LineBrush" />
+      <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="LineBrush" />
+      <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="LineBrush" />
+      <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="LineBrush" />
+      <StaticResource x:Key="ComboBoxItemForegroundSelected" ResourceKey="InkBrush" />
+      <StaticResource x:Key="ComboBoxItemForegroundSelectedPointerOver" ResourceKey="InkBrush" />
+      <StaticResource x:Key="ComboBoxItemForegroundSelectedPressed" ResourceKey="InkBrush" />
+      <StaticResource x:Key="TextControlForeground" ResourceKey="InkBrush" />
+      <StaticResource x:Key="TextControlForegroundPointerOver" ResourceKey="InkBrush" />
+      <StaticResource x:Key="TextControlForegroundFocused" ResourceKey="InkBrush" />
+      <StaticResource x:Key="ToolTipForeground" ResourceKey="InkBrush" />
+      <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="MutedBrush" />
+      <StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="MutedBrush" />
+      <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="MutedBrush" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="Transparent" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="Transparent" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="Transparent" />
+      <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+      <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="InkBrush" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="BgBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="SideBrush" Color="#ECEEEF" />
+      <SolidColorBrush x:Key="SelectedBrush" Color="#DDDFE2" />
+      <SolidColorBrush x:Key="InkBrush" Color="#050506" />
+      <SolidColorBrush x:Key="MutedBrush" Color="#585C62" />
+      <SolidColorBrush x:Key="LineBrush" Color="#C9CCD0" />
+      <SolidColorBrush x:Key="RedBrush" Color="#B3261A" />
+      <SolidColorBrush x:Key="FloorBrush" Color="#D3D6D9" />
+      <!-- Controlos do tema Fluent (caixas de texto e de escolha, menus) com as mesmas cores -->
+      <StaticResource x:Key="ComboBoxBackground" ResourceKey="SideBrush" />
+      <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="SideBrush" />
+      <StaticResource x:Key="TextControlBackground" ResourceKey="SideBrush" />
+      <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="SideBrush" />
+      <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="SideBrush" />
+      <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="SideBrush" />
+      <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="SideBrush" />
+      <StaticResource x:Key="ToolTipBackground" ResourceKey="SideBrush" />
+      <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="SelectedBrush" />
+      <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="LineBrush" />
+      <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="LineBrush" />
+      <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="LineBrush" />
+      <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="LineBrush" />
+      <StaticResource x:Key="ComboBoxItemForegroundSelected" ResourceKey="InkBrush" />
+      <StaticResource x:Key="ComboBoxItemForegroundSelectedPointerOver" ResourceKey="InkBrush" />
+      <StaticResource x:Key="ComboBoxItemForegroundSelectedPressed" ResourceKey="InkBrush" />
+      <StaticResource x:Key="TextControlForeground" ResourceKey="InkBrush" />
+      <StaticResource x:Key="TextControlForegroundPointerOver" ResourceKey="InkBrush" />
+      <StaticResource x:Key="TextControlForegroundFocused" ResourceKey="InkBrush" />
+      <StaticResource x:Key="ToolTipForeground" ResourceKey="InkBrush" />
+      <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="MutedBrush" />
+      <StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="MutedBrush" />
+      <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="MutedBrush" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="Transparent" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="Transparent" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="Transparent" />
+      <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+      <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="InkBrush" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
 
-  <!-- Fundo da janela por cima do Mica/Acrylic (se o sistema não suportar transparência, fica quase sólido) -->
-  <Color x:Key="WindowTintColor">#D90B0D14</Color>
-  <Color x:Key="SidebarTintColor">#66070910</Color>
-
-  <!-- Texto -->
-  <Color x:Key="TextPrimaryColor">#F4F5F8</Color>
-  <Color x:Key="TextSecondaryColor">#A1A7B5</Color>
-  <Color x:Key="TextTertiaryColor">#6B7180</Color>
-
-  <!-- Acento -->
-  <Color x:Key="AccentColor">#7C6CFF</Color>
-  <Color x:Key="AccentAltColor">#4C8DFF</Color>
-  <Color x:Key="AccentSoftColor">#267C6CFF</Color>
-
-  <!-- Estados -->
-  <Color x:Key="SuccessColor">#34D399</Color>
-  <Color x:Key="WarningColor">#FBBF24</Color>
-  <Color x:Key="DangerColor">#F87171</Color>
-  <Color x:Key="CriticalColor">#FF4D6D</Color>
-  <Color x:Key="InfoColor">#60A5FA</Color>
-
-  <SolidColorBrush x:Key="WindowTintBrush" Color="{StaticResource WindowTintColor}" />
-  <SolidColorBrush x:Key="SidebarTintBrush" Color="{StaticResource SidebarTintColor}" />
-
-  <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}" />
-  <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
-  <SolidColorBrush x:Key="TextTertiaryBrush" Color="{StaticResource TextTertiaryColor}" />
-
-  <SolidColorBrush x:Key="SurfaceBrush" Color="#0AFFFFFF" />
-  <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#12FFFFFF" />
-  <SolidColorBrush x:Key="SurfaceStrongBrush" Color="#14FFFFFF" />
-  <SolidColorBrush x:Key="SurfaceSelectedBrush" Color="#1F7C6CFF" />
-  <SolidColorBrush x:Key="PanelBrush" Color="#E6111320" />
-  <SolidColorBrush x:Key="StrokeBrush" Color="#14FFFFFF" />
-  <SolidColorBrush x:Key="StrokeStrongBrush" Color="#24FFFFFF" />
-  <SolidColorBrush x:Key="StrokeSelectedBrush" Color="#807C6CFF" />
-
-  <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
-  <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}" />
-  <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
-  <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
-  <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
-  <SolidColorBrush x:Key="CriticalBrush" Color="{StaticResource CriticalColor}" />
-  <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}" />
-
-  <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-    <GradientStop Offset="0" Color="{StaticResource AccentColor}" />
-    <GradientStop Offset="1" Color="{StaticResource AccentAltColor}" />
-  </LinearGradientBrush>
-
-  <LinearGradientBrush x:Key="AccentGradientHoverBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-    <GradientStop Offset="0" Color="#8E80FF" />
-    <GradientStop Offset="1" Color="#64A0FF" />
-  </LinearGradientBrush>
-
-  <!-- Brilho suave atrás do conteúdo (dá profundidade sem distrair) -->
-  <RadialGradientBrush x:Key="GlowBrush" Center="85%,0%" GradientOrigin="85%,0%" RadiusX="70%" RadiusY="60%">
-    <GradientStop Offset="0" Color="#227C6CFF" />
-    <GradientStop Offset="1" Color="#007C6CFF" />
-  </RadialGradientBrush>
-
-  <!-- Sombras -->
-  <BoxShadows x:Key="ShadowSoft">0 8 24 0 #33000000</BoxShadows>
-  <BoxShadows x:Key="ShadowRaised">0 18 48 0 #59000000, 0 2 6 0 #26000000</BoxShadows>
-  <BoxShadows x:Key="ShadowAccent">0 8 24 0 #557C6CFF</BoxShadows>
-
-  <!-- Geometria -->
-  <CornerRadius x:Key="RadiusSmall">8</CornerRadius>
-  <CornerRadius x:Key="RadiusMedium">12</CornerRadius>
-  <CornerRadius x:Key="RadiusLarge">16</CornerRadius>
-  <CornerRadius x:Key="RadiusPill">999</CornerRadius>
-
-  <!-- Substituições do tema Fluent para combinar com o acento -->
-  <Color x:Key="SystemAccentColor">#7C6CFF</Color>
-  <Color x:Key="SystemAccentColorLight1">#8E80FF</Color>
-  <Color x:Key="SystemAccentColorLight2">#A79CFF</Color>
-  <Color x:Key="SystemAccentColorLight3">#C2BAFF</Color>
-  <Color x:Key="SystemAccentColorDark1">#6A58F2</Color>
-  <Color x:Key="SystemAccentColorDark2">#5745D9</Color>
-  <Color x:Key="SystemAccentColorDark3">#4535B8</Color>
+  <FontFamily x:Key="AppFont">avares://Nodar/Assets/Fonts#Nodar Sans, Segoe UI Variable Text, Segoe UI</FontFamily>
+  <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
 </ResourceDictionary>

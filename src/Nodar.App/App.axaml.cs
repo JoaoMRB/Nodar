@@ -25,8 +25,10 @@ public partial class App : Application
             // A app vive na bandeja: só termina quando o utilizador escolhe "Sair" (ou fecha sem bandeja).
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-            // Idioma antes de criar a janela (sem "piscar" no idioma errado).
-            Loc.Instance.Apply(AppSettings.Load().Language);
+            // Idioma e tema antes de criar a janela (sem "piscar" no errado).
+            var settings = AppSettings.Load();
+            Loc.Instance.Apply(settings.Language);
+            SettingsViewModel.ApplyTheme(settings.Theme);
 
             var window = new MainWindow();
             var platform = new WindowPlatformServices(window);
@@ -38,6 +40,12 @@ public partial class App : Application
                 _tray = new WindowsTray(Loc.T("tray.tooltip"));
                 Loc.Instance.LanguageChanged += () => _tray?.SetTooltip(Loc.T("tray.tooltip"));
                 platform.Tray = _tray;
+                // O ícone ganha cor enquanto estiver na rede alguém que o utilizador não reconheceu.
+                viewModel.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(MainViewModel.HasUnknownOnline))
+                        _tray?.SetAlert(viewModel.HasUnknownOnline);
+                };
                 _tray.OpenRequested += () => ShowWindow(window);
                 _tray.ScanRequested += () => viewModel.ScanCommand.Execute(null);
                 _tray.ExitRequested += () => Exit(desktop, window);

@@ -1,0 +1,132 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nodar.App.ViewModels"
+             xmlns:v="using:Nodar.App.Views"
+             xmlns:art="using:Nodar.App.Art"
+             xmlns:l="using:Nodar.App.Localization"
+             x:Class="Nodar.App.Views.DevicesPage"
+             x:DataType="vm:MainViewModel">
+  <Grid ColumnDefinitions="346,*,Auto">
+
+    <!-- ============ Lista -->
+    <Grid RowDefinitions="Auto,*" Margin="20,16,14,0">
+      <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBox Watermark="{l:T search.watermark}" Text="{Binding SearchText}" />
+          <Button x:Name="TypeButton" Grid.Column="1" Classes="ghost" Padding="15,10" IsVisible="{Binding HasFilterChips}">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <TextBlock Text="{Binding TypeFilterLabel}" MaxWidth="96" TextTrimming="CharacterEllipsis" />
+              <Path Classes="icon sm" Data="{StaticResource Icon.Down}" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <ItemsControl ItemsSource="{Binding TypeChips}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FilterChipViewModel">
+                      <Button Classes="filter" Classes.selected="{Binding IsSelected}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="OnTypeChosen"
+                              Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).SelectFilterCommand}" CommandParameter="{Binding Key}">
+                        <Grid ColumnDefinitions="*,Auto" MinWidth="170">
+                          <TextBlock Text="{Binding Label}" FontSize="14.5" />
+                          <TextBlock Grid.Column="1" Text="{Binding Count}" FontSize="14.5" Margin="24,0,0,0" />
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
+        <ItemsControl ItemsSource="{Binding StateChips}" IsVisible="{Binding HasFilterChips}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel ItemSpacing="14" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FilterChipViewModel">
+              <Button Classes="filter" Classes.selected="{Binding IsSelected}"
+                      Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).SelectFilterCommand}" CommandParameter="{Binding Key}">
+                <StackPanel>
+                  <TextBlock><Run Text="{Binding Label}" /><Run Text=" " /><Run Text="{Binding Count, Mode=OneWay}" /></TextBlock>
+                  <Border Classes="line" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Primeira utilização: dizer de uma vez que estes são os seus -->
+        <Border Background="{DynamicResource SideBrush}" CornerRadius="18" Padding="18,16" Margin="0,4,0,8" IsVisible="{Binding Review.ShowPrompt}">
+          <StackPanel Spacing="13">
+            <TextBlock Classes="p" Text="{Binding Review.PromptText}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="go" Padding="16,9" Command="{Binding Review.MarkAllKnownCommand}"><TextBlock Text="{l:T review.markAll}" /></Button>
+              <Button Classes="ghost" Padding="16,9" Command="{Binding Review.DismissPromptCommand}"><TextBlock Text="{l:T review.notNow}" /></Button>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <ListBox Grid.Row="1" Margin="-10,0,-8,0" Background="Transparent" Padding="0,0,8,20"
+               ItemsSource="{Binding Devices}" SelectedItem="{Binding ListSelection}" ItemContainerTheme="{StaticResource RowItem}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:DeviceItemViewModel">
+            <StackPanel>
+              <TextBlock Classes="muted sm" FontWeight="Medium" Text="{Binding GroupTitle}" Margin="10,16,0,4"
+                         IsVisible="{Binding GroupTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Border Classes="row">
+                <Grid ColumnDefinitions="52,*,32" ColumnSpacing="12">
+                  <art:DeviceImage Classes.away="{Binding !IsOnline}" Width="52" Height="52" IsSmall="True" Kind="{Binding Kind}" IsUnknown="{Binding IsUnknown}" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Classes="b" FontSize="15" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="sm muted" Classes.red="{Binding IsAtRisk}" Text="{Binding ListLine}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <Button Grid.Column="2" Classes="round star" Classes.on="{Binding IsWatched}" ToolTip.Tip="{l:T watch.tooltip}" AutomationProperties.Name="{l:T watch.tooltip}"
+                          Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleWatchCommand}" CommandParameter="{Binding}">
+                    <Path Classes="icon" Data="{StaticResource Icon.Star}" />
+                  </Button>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <StackPanel Grid.Row="1" Margin="0,24,0,0" Spacing="5" IsVisible="{Binding NoSearchResults}">
+        <TextBlock Classes="p" Text="{l:T empty.noResults}" />
+      </StackPanel>
+    </Grid>
+
+    <!-- ============ A rede -->
+    <Border Grid.Column="1" CornerRadius="20" ClipToBounds="True" Margin="0,0,14,14" Background="{DynamicResource FloorBrush}">
+      <Panel>
+        <art:NetworkView Devices="{Binding NetworkDevices}" Selected="{Binding SelectedDevice}" SelectCommand="{Binding SelectDeviceCommand}" IsScanning="{Binding IsScanning}" />
+        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Bottom" Margin="24,0,18,18" ColumnSpacing="16">
+          <StackPanel Spacing="10" IsHitTestVisible="False" VerticalAlignment="Bottom" Margin="0,0,0,3">
+            <TextBlock Classes="hero" Text="{Binding NetworkTitle}" />
+            <TextBlock FontWeight="Medium" Text="{Binding NetworkStatus}" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+            <Button Classes="ghost" Width="42" Height="42" Padding="0" ToolTip.Tip="{l:T export.tooltip}" AutomationProperties.Name="{l:T export.tooltip}" IsVisible="{Binding HasScanned}">
+              <Path Classes="icon" Data="{StaticResource Icon.Download}" />
+              <Button.Flyout>
+                <MenuFlyout Placement="TopEdgeAlignedRight">
+                  <MenuItem Header="{l:T export.csv}" Command="{Binding ExportCsvCommand}" />
+                  <MenuItem Header="{l:T export.html}" Command="{Binding ExportReportCommand}" CommandParameter="html" />
+                  <MenuItem Header="{l:T export.md}" Command="{Binding ExportReportCommand}" CommandParameter="md" />
+                  <MenuItem Header="{l:T export.json}" Command="{Binding ExportReportCommand}" CommandParameter="json" />
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
+            <Button Classes="go" Height="42" Command="{Binding ScanCommand}" IsVisible="{Binding IsIdle}"><TextBlock Text="{l:T scan.button}" /></Button>
+            <Button Classes="go" Height="42" MinWidth="126" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"><TextBlock Text="{Binding StopText}" /></Button>
+          </StackPanel>
+        </Grid>
+      </Panel>
+    </Border>
+
+    <!-- ============ O escolhido -->
+    <Panel Grid.Column="2" Width="344" IsVisible="{Binding HasSelection}">
+      <v:DeviceDetails DataContext="{Binding SelectedDevice}" />
+    </Panel>
+  </Grid>
+</UserControl>

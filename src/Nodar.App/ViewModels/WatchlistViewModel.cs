@@ -12,14 +12,16 @@ public sealed partial class WatchlistViewModel(DeviceTracker tracker) : Observab
 
     [ObservableProperty] private bool _hasItems;
 
+    /// <param name="known">Todos os aparelhos já vistos (para o nome e a imagem).</param>
     /// <param name="online">Os dispositivos do último scan (vazio antes do primeiro scan).</param>
-    public void Update(IReadOnlyList<DeviceInfo> online)
+    public void Update(IReadOnlyList<DeviceInfo> online, IReadOnlyList<DeviceItemViewModel> known)
     {
         Items.Clear();
         foreach (var w in tracker.Watchlist)
         {
-            var isOnline = online.Any(d => tracker.Key(d) == tracker.Key(w.MacAddress, w.IpAddress));
-            Items.Add(new WatchItemViewModel(w, isOnline, tracker.Save));
+            var key = tracker.Key(w.MacAddress, w.IpAddress);
+            var isOnline = online.Any(d => tracker.Key(d) == key);
+            Items.Add(new WatchItemViewModel(w, isOnline, tracker.Save, known.FirstOrDefault(d => d.Key == key)));
         }
         HasItems = Items.Count > 0;
     }

@@ -1,0 +1,132 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nodar.App.ViewModels"
+             xmlns:v="using:Nodar.App.Views"
+             xmlns:art="using:Nodar.App.Art"
+             xmlns:l="using:Nodar.App.Localization"
+             x:Class="Nodar.App.Views.DeviceDetails"
+             x:DataType="vm:DeviceItemViewModel">
+  <ScrollViewer Classes="details" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="10,0,26,30" Spacing="22">
+      <art:DeviceImage Classes.away="{Binding !IsOnline}" Height="290" Margin="0,-6,0,-14" Kind="{Binding Kind}" IsUnknown="{Binding IsUnknown}" IsAtRisk="{Binding IsAtRisk}" />
+
+      <StackPanel Spacing="4">
+        <TextBlock Classes="h1" Text="{Binding DisplayName}" />
+        <TextBlock Classes="muted p" Text="{Binding Summary}" />
+      </StackPanel>
+
+      <!-- É teu? -->
+      <StackPanel Spacing="12" IsVisible="{Binding IsUnanswered}">
+        <TextBlock Classes="b p" Text="{Binding Question}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="go" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Review.SetTrustCommand}" CommandParameter="known"><TextBlock Text="{l:T trust.known}" /></Button>
+          <Button Classes="ghost" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Review.SetTrustCommand}" CommandParameter="suspicious"><TextBlock Text="{l:T trust.suspicious}" /></Button>
+        </StackPanel>
+      </StackPanel>
+      <StackPanel Spacing="12" IsVisible="{Binding IsSuspicious}">
+        <TextBlock Classes="p" Text="{l:T review.suspicious.text}" />
+        <Button Classes="ghost" HorizontalAlignment="Left" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Review.SetTrustCommand}" CommandParameter="known"><TextBlock Text="{l:T trust.afterAll}" /></Button>
+      </StackPanel>
+
+      <!-- Nome e nota -->
+      <StackPanel Spacing="8" DataContext="{Binding $parent[Window].((vm:MainViewModel)DataContext).Review}">
+        <TextBox x:DataType="vm:DeviceReviewViewModel" Text="{Binding EditName}" Watermark="{l:T review.name.watermark}" MaxLength="80" />
+        <TextBox x:DataType="vm:DeviceReviewViewModel" Text="{Binding EditNote}" Watermark="{l:T review.note.watermark}" MaxLength="500" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120" />
+        <StackPanel x:DataType="vm:DeviceReviewViewModel" Orientation="Horizontal" Spacing="14" IsVisible="{Binding IsDirty}">
+          <Button Classes="go" Command="{Binding SaveDetailsCommand}"><TextBlock Text="{l:T review.save}" /></Button>
+          <TextBlock Classes="muted sm" Text="{l:T review.privacy}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="180" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Falhas -->
+      <StackPanel Spacing="12" IsVisible="{Binding HasVulnerabilities}">
+        <TextBlock Classes="h3" Text="{Binding VulnerabilitiesTitle}" />
+        <TextBlock Classes="muted p" Text="{l:T details.backport}" IsVisible="{Binding MayBeBackported}" />
+        <ItemsControl ItemsSource="{Binding TopVulnerabilities}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:VulnerabilityItemViewModel">
+              <Grid ColumnDefinitions="44,*" ColumnSpacing="10" Margin="0,0,0,14">
+                <TextBlock Text="{Binding Score}" FontSize="19" FontWeight="Medium" />
+                <StackPanel Grid.Column="1" Spacing="3">
+                  <TextBlock Classes="p" Text="{Binding Description}" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted sm" Text="{Binding Where}" TextWrapping="Wrap" />
+                  <TextBlock Classes="red sm" Text="{Binding KevText}" IsVisible="{Binding IsKnownExploited}" TextWrapping="Wrap" />
+                  <Button Classes="link" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenUrlCommand}" CommandParameter="{Binding Url}">
+                    <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="sm" Text="{Binding Cve}" /><Path Classes="icon sm" Data="{StaticResource Icon.External}" /></StackPanel>
+                  </Button>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="ghost" HorizontalAlignment="Left" IsVisible="{Binding HasMoreVulnerabilities}"
+                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).NavigateCommand}" CommandParameter="{x:Static vm:Page.Security}">
+          <TextBlock Text="{l:T details.allFlaws}" />
+        </Button>
+      </StackPanel>
+
+      <!-- Portas -->
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h3" Text="{l:T details.services}" />
+        <TextBlock Classes="muted p" Text="{l:T details.noServices}" IsVisible="{Binding !HasServices}" />
+        <ItemsControl ItemsSource="{Binding Services}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ServiceItemViewModel">
+              <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="6" Margin="0,0,0,10">
+                <TextBlock Classes="b" Text="{Binding Port}" />
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Text="{Binding Product}" TextWrapping="Wrap" />
+                  <TextBlock Classes="muted sm" Text="{Binding CheckText}" IsVisible="{Binding HasCheck}" TextWrapping="Wrap" />
+                  <TextBlock Classes="muted sm" Text="{Binding TlsText}" IsVisible="{Binding HasTls}" TextWrapping="Wrap" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Name}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- Dados -->
+      <StackPanel Spacing="7">
+        <ItemsControl ItemsSource="{Binding Facts}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DeviceFact">
+              <Grid ColumnDefinitions="106,*,Auto" ColumnSpacing="10" Margin="0,0,0,7">
+                <TextBlock Classes="muted" Text="{Binding Label}" />
+                <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                <Button Grid.Column="2" Classes="round" Width="24" Height="20" VerticalAlignment="Top" IsVisible="{Binding CanCopy}"
+                        ToolTip.Tip="{l:T details.copy}" AutomationProperties.Name="{l:T details.copy}"
+                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).CopyCommand}" CommandParameter="{Binding Value}">
+                  <Path Classes="icon sm" Data="{StaticResource Icon.Copy}" MaxWidth="13" MaxHeight="13" />
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid ColumnDefinitions="106,*" ColumnSpacing="10">
+          <TextBlock Classes="muted" Text="{l:T details.fingerprint}" />
+          <art:FingerprintView Grid.Column="1" Width="58" Height="58" HorizontalAlignment="Left" Text="{Binding Key}" IsUnknown="{Binding IsUnknown}" ToolTip.Tip="{l:T details.fingerprint.hint}" />
+        </Grid>
+      </StackPanel>
+
+      <!-- Entradas e saídas -->
+      <StackPanel Spacing="10" IsVisible="{Binding HasEvents}">
+        <TextBlock Classes="h3" Text="{l:T details.activity}" />
+        <ItemsControl ItemsSource="{Binding Events}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:HistoryEventViewModel">
+              <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,7">
+                <TextBlock Text="{Binding Title}" />
+                <TextBlock Grid.Column="1" Classes="muted" Text="{Binding When}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <Button Classes="link" IsVisible="{Binding IsMine}" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Review.SetTrustCommand}" CommandParameter="suspicious">
+        <TextBlock Text="{l:T trust.noLonger}" TextDecorations="Underline" />
+      </Button>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

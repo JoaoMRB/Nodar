@@ -76,11 +76,10 @@ public class LocalizationTests
     [Fact]
     public void No_hardcoded_portuguese_left_in_xaml()
     {
-        var xaml = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Nodar.App", "Views", "MainWindow.axaml"));
+        var xaml = string.Join("\n", Directory.GetFiles(Path.Combine(RepoRoot(), "src", "Nodar.App", "Views"), "*.axaml").Select(File.ReadAllText));
         var literals = Regex.Matches(xaml, @"(?:Text|Watermark|ToolTip\.Tip|Header)=""(?<v>[^""{]*[A-Za-zÀ-ú][^""]*)""")
             .Select(m => m.Groups["v"].Value.Trim())
-            .Where(v => v is not ("Nodar" or "MAC" or "Hostname" or "CVSS" or "KEV"))
-            .ToList();
+                        .ToList();
         Assert.Empty(literals);
     }
 
@@ -111,12 +110,12 @@ public class LocalizationTests
         try
         {
             Loc.Instance.Language = "en";
-            Assert.Equal("1 port", Loc.Plural("badge.ports", 1));
-            Assert.Equal("3 ports", Loc.Plural("badge.ports", 3));
-            Assert.Equal("nginx 1.18.0 · port 80", Loc.F("vuln.where", "nginx", "1.18.0", 80));
+            Assert.Equal("1 known flaw", Loc.Plural("badge.flaws", 1));
+            Assert.Equal("3 known flaws", Loc.Plural("badge.flaws", 3));
+            Assert.Equal("nginx 1.18.0, port 80", Loc.F("vuln.where", "nginx", "1.18.0", 80));
             Loc.Instance.Language = "pt";
-            Assert.Equal("1 porta", Loc.Plural("badge.ports", 1));
-            Assert.Equal("3 portas", Loc.Plural("badge.ports", 3));
+            Assert.Equal("1 falha conhecida", Loc.Plural("badge.flaws", 1));
+            Assert.Equal("3 falhas conhecidas", Loc.Plural("badge.flaws", 3));
         }
         finally
         {

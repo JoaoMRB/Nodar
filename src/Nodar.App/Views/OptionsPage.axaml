@@ -1,0 +1,139 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nodar.App.ViewModels"
+             xmlns:v="using:Nodar.App.Views"
+             xmlns:art="using:Nodar.App.Art"
+             xmlns:l="using:Nodar.App.Localization"
+             x:Class="Nodar.App.Views.OptionsPage"
+             x:DataType="vm:MainViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Grid Margin="44,22,44,50" MaxWidth="1140" HorizontalAlignment="Left" RowDefinitions="Auto,*" ColumnDefinitions="*,*" ColumnSpacing="72">
+      <TextBlock Classes="h1" Text="{l:T nav.options}" Margin="0,0,0,26" />
+      <StackPanel Grid.Row="1" Spacing="38">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="h3" Text="{l:T options.look}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <TextBlock Classes="b" Text="{l:T options.theme}" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Settings.ThemeOptions}" SelectedItem="{Binding Settings.SelectedTheme}" AutomationProperties.Name="{l:T options.theme}">
+              <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:ThemeOption"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <TextBlock Classes="b" Text="{l:T options.language}" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Settings.LanguageOptions}" SelectedItem="{Binding Settings.SelectedLanguage}" AutomationProperties.Name="{l:T options.language}">
+              <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:LanguageOption"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+        </StackPanel>
+        <StackPanel Spacing="20">
+          <TextBlock Classes="h3" Text="{l:T options.background}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel Spacing="1" VerticalAlignment="Center">
+              <TextBlock Classes="b" Text="{l:T options.notifications}" TextWrapping="Wrap" />
+              <TextBlock Classes="muted p" Text="{l:T options.notifications.hint}" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="{Binding Settings.WindowsNotifications}" AutomationProperties.Name="{l:T options.notifications}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel Spacing="1" VerticalAlignment="Center">
+              <TextBlock Classes="b" Text="{l:T options.closeToTray}" TextWrapping="Wrap" />
+              <TextBlock Classes="muted p" Text="{l:T options.closeToTray.hint}" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="{Binding Settings.CloseToTray}" AutomationProperties.Name="{l:T options.closeToTray}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" IsVisible="{Binding Settings.CanStartWithWindows}">
+            <StackPanel Spacing="1" VerticalAlignment="Center">
+              <TextBlock Classes="b" Text="{l:T options.startWithWindows}" TextWrapping="Wrap" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="{Binding Settings.StartWithWindows}" AutomationProperties.Name="{l:T options.startWithWindows}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel Spacing="1" VerticalAlignment="Center">
+              <TextBlock Classes="b" Text="{l:T options.autoRefresh}" TextWrapping="Wrap" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="{Binding Settings.AutoRefresh}" AutomationProperties.Name="{l:T options.autoRefresh}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" IsVisible="{Binding Settings.AutoRefresh}">
+            <TextBlock Classes="b" Text="{l:T options.interval}" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Settings.IntervalOptions}" SelectedItem="{Binding Settings.SelectedInterval}" AutomationProperties.Name="{l:T options.interval}">
+              <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:IntervalOption"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+        </StackPanel>
+        <StackPanel Spacing="9">
+          <TextBlock Classes="h3" Text="{l:T options.network}" />
+          <Grid ColumnDefinitions="120,*">
+            <TextBlock Classes="muted" Text="{l:T net.connection}" />
+            <SelectableTextBlock Grid.Column="1" Text="{Binding InterfaceName}" TextWrapping="Wrap" />
+          </Grid>
+          <Grid ColumnDefinitions="120,*">
+            <TextBlock Classes="muted" Text="{l:T net.thisPc}" />
+            <SelectableTextBlock Grid.Column="1" Text="{Binding LocalIp}" TextWrapping="Wrap" />
+          </Grid>
+          <Grid ColumnDefinitions="120,*">
+            <TextBlock Classes="muted" Text="{l:T net.router}" />
+            <SelectableTextBlock Grid.Column="1" Text="{Binding Gateway}" TextWrapping="Wrap" />
+          </Grid>
+          <Grid ColumnDefinitions="120,*">
+            <TextBlock Classes="muted" Text="{l:T net.network}" />
+            <SelectableTextBlock Grid.Column="1" Text="{Binding NetworkRange}" TextWrapping="Wrap" />
+          </Grid>
+          <TextBlock Classes="muted p" Text="{l:T admin.hint}" IsVisible="{Binding ShowAdminHint}" />
+        </StackPanel>
+      </StackPanel>
+      <StackPanel Grid.Row="1" Grid.Column="1" Spacing="38">
+        <StackPanel Spacing="20">
+          <TextBlock Classes="h3" Text="{l:T options.scan}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel Spacing="1" VerticalAlignment="Center">
+              <TextBlock Classes="b" Text="{l:T options.ports}" TextWrapping="Wrap" />
+              <TextBlock Classes="muted p" Text="{l:T options.ports.hint}" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="{Binding Settings.PortScan}" AutomationProperties.Name="{l:T options.ports}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel Spacing="1" VerticalAlignment="Center">
+              <TextBlock Classes="b" Text="{l:T options.services}" TextWrapping="Wrap" />
+              <TextBlock Classes="muted p" Text="{l:T options.services.hint}" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="{Binding Settings.ServiceDetection}" AutomationProperties.Name="{l:T options.services}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel Spacing="1" VerticalAlignment="Center">
+              <TextBlock Classes="b" Text="{l:T options.vulns}" TextWrapping="Wrap" />
+              <TextBlock Classes="muted p" Text="{l:T options.vulns.hint}" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="{Binding Settings.VulnerabilityScan}" AutomationProperties.Name="{l:T options.vulns}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel Spacing="1" VerticalAlignment="Center">
+              <TextBlock Classes="b" Text="{l:T options.upnp}" TextWrapping="Wrap" />
+              <TextBlock Classes="muted p" Text="{l:T options.upnp.hint}" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="{Binding Settings.UpnpCheck}" AutomationProperties.Name="{l:T options.upnp}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel Spacing="1" VerticalAlignment="Center">
+              <TextBlock Classes="b" Text="{l:T options.os}" TextWrapping="Wrap" />
+              <TextBlock Classes="muted p" Text="{l:T options.os.hint}" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="{Binding Settings.OsDetection}" AutomationProperties.Name="{l:T options.os}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel Spacing="1" VerticalAlignment="Center">
+              <TextBlock Classes="b" Text="{l:T options.deep}" TextWrapping="Wrap" />
+              <TextBlock Classes="muted p" Text="{l:T options.deep.hint}" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="{Binding Settings.DeepScan}" AutomationProperties.Name="{l:T options.deep}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel Spacing="1" VerticalAlignment="Center">
+              <TextBlock Classes="b" Text="{l:T options.showOffline}" TextWrapping="Wrap" />
+            </StackPanel>
+            <ToggleButton Grid.Column="1" Theme="{StaticResource Switch}" IsChecked="{Binding Settings.ShowOffline}" AutomationProperties.Name="{l:T options.showOffline}" />
+          </Grid>
+        </StackPanel>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

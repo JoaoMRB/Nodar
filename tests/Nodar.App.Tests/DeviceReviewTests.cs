@@ -113,7 +113,7 @@ public sealed class DeviceReviewTests : IDisposable
         Assert.Equal(DeviceTrust.Known, Item(vm, 10).Trust);
         Assert.False(Item(vm, 10).HasTrustBadge);                  // um conhecido não leva etiqueta
         Assert.Equal(Loc.T("trust.unreviewed"), Item(vm, 11).TrustBadge);
-        Assert.Contains("2", vm.DevicesSubtitle);                  // "2 por rever"
+        Assert.Equal(Loc.Plural("network.toAnswer", 2), vm.NetworkStatus);
         Assert.True(vm.Review.IsKnown);
         Assert.Equal(10, int.Parse(vm.SelectedDevice!.IpAddress.Split('.')[3])); // o painel continua no mesmo dispositivo
     }
@@ -327,6 +327,38 @@ public sealed class DeviceReviewTests : IDisposable
         Assert.Contains("Consola de teste", Assert.Single(vm.Notifications.Items).Message);
     }
 
+    // ---------------------------------------------------------------- Lista e detalhes
+
+    [AvaloniaFact]
+    public void The_list_starts_with_the_devices_still_to_answer()
+    {
+        var vm = Create(Dev(10), Dev(11), Dev(12));
+        vm.SelectedDevice = Item(vm, 10);
+        vm.Review.SetTrustCommand.Execute("known");
+        vm.SelectedDevice = Item(vm, 11);
+        vm.Review.SetTrustCommand.Execute("suspicious");
+
+        Assert.Equal(["dispositivo-12", "dispositivo-11", "dispositivo-10"], vm.Devices.Select(d => d.Hostname));
+        Assert.Equal([Loc.T("group.unanswered"), Loc.T("group.suspicious"), Loc.T("group.known")], vm.Devices.Select(d => d.GroupTitle));
+        Assert.True(vm.HasUnknownOnline);
+    }
+
+    [AvaloniaFact]
+    public void Searching_does_not_close_the_details_nor_change_the_network()
+    {
+        var vm = Create(Dev(10), Dev(11));
+        vm.SelectedDevice = Item(vm, 10);
+
+        vm.SearchText = "dispositivo-11";
+
+        Assert.Equal("dispositivo-11", Assert.Single(vm.Devices).Hostname);
+        Assert.Equal("dispositivo-10", vm.SelectedDevice?.Hostname);
+        Assert.Null(vm.ListSelection);
+        Assert.Equal(2, vm.NetworkDevices.Count);
+        vm.SearchText = "";
+        Assert.Same(vm.SelectedDevice, vm.ListSelection);
+    }
+
     // ---------------------------------------------------------------- Idioma e história
 
     [AvaloniaFact]
@@ -335,8 +367,10 @@ public sealed class DeviceReviewTests : IDisposable
         var previous = Loc.Instance.Language;
         try
         {
-            Loc.Instance.Language = "en";
+            // O ViewModel aplica o idioma das definições ao ser criado: só depois se escolhe o do teste.
             var vm = Create(Dev(10), Dev(11));
+            Loc.Instance.Language = "en";
+            Dispatcher.UIThread.RunJobs();
             var promptEn = vm.Review.PromptText;
             vm.SelectedDevice = Item(vm, 10);
             vm.Review.SetTrustCommand.Execute("known");
@@ -346,7 +380,7 @@ public sealed class DeviceReviewTests : IDisposable
             Dispatcher.UIThread.RunJobs();
 
             Assert.NotEqual(badgeEn, Item(vm, 11).TrustBadge);
-            Assert.Equal("Por rever", Item(vm, 11).TrustBadge);
+            Assert.Equal("Por responder", Item(vm, 11).TrustBadge);
             Assert.NotEqual(promptEn, vm.Review.PromptText);
         }
         finally

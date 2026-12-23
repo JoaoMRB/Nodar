@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nodar.App.ViewModels"
+             xmlns:v="using:Nodar.App.Views"
+             xmlns:art="using:Nodar.App.Art"
+             xmlns:l="using:Nodar.App.Localization"
+             x:Class="Nodar.App.Views.HistoryPage"
+             x:DataType="vm:MainViewModel">
+  <Grid ColumnDefinitions="*,420" ColumnSpacing="40" Margin="44,22,34,0">
+    <ListBox Background="Transparent" Padding="0,0,12,40" ItemsSource="{Binding History.RecentEvents}" ItemContainerTheme="{StaticResource RowItem}" IsVisible="{Binding History.HasHistory}">
+      <ListBox.Styles>
+        <Style Selector="ListBoxItem"><Setter Property="Cursor" Value="Arrow" /><Setter Property="Focusable" Value="False" /></Style>
+      </ListBox.Styles>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:HistoryEventViewModel">
+          <StackPanel>
+            <TextBlock Classes="h1" Text="{Binding DayTitle}" Margin="0,0,0,14" IsVisible="{Binding DayTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <Grid ColumnDefinitions="50,52,*" ColumnSpacing="16" Height="62">
+              <TextBlock Classes="muted" FontSize="16" Text="{Binding Time}" VerticalAlignment="Center" />
+              <art:DeviceImage Grid.Column="1" Width="52" Height="52" IsSmall="True" Kind="{Binding Kind}" IsUnknown="{Binding IsUnknown}" />
+              <TextBlock Grid.Column="2" FontSize="16" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run FontWeight="SemiBold" Text="{Binding DeviceName, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Action, Mode=OneWay}" /></TextBlock>
+            </Grid>
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <StackPanel Spacing="6" IsVisible="{Binding !History.HasHistory}">
+      <TextBlock Classes="h1" Text="{l:T nav.history}" />
+      <TextBlock Classes="muted p" Text="{l:T history.empty}" />
+    </StackPanel>
+
+    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+      <TextBlock Classes="h3" Text="{l:T history.known}" Margin="0,8,0,12" />
+      <ListBox Grid.Row="1" Background="Transparent" Padding="0,0,12,40" Margin="-8,0,0,0" ItemsSource="{Binding History.KnownDevices}" ItemContainerTheme="{StaticResource RowItem}">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem"><Setter Property="Cursor" Value="Arrow" /><Setter Property="Focusable" Value="False" /></Style>
+          <Style Selector="ListBox ListBoxItem Border.row"><Setter Property="Background" Value="Transparent" /></Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:DeviceItemViewModel">
+            <Border Classes="row">
+              <Grid ColumnDefinitions="52,*" ColumnSpacing="12">
+                <art:DeviceImage Classes.away="{Binding !IsOnline}" Width="52" Height="52" IsSmall="True" Kind="{Binding Kind}" IsUnknown="{Binding IsUnknown}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Classes="b" FontSize="15" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted sm" Text="{Binding SeenLine}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Grid>
+  </Grid>
+</UserControl>

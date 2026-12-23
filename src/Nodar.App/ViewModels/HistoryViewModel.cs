@@ -34,11 +34,19 @@ public sealed partial class HistoryViewModel(DeviceTracker tracker, KnownDevices
                     label: known?.Find(key), attention: known?.Attention(key) ?? DeviceAttention.None));
         }
 
-        foreach (var e in tracker.History
-                     .SelectMany(h => h.Events.Select(ev => (ev, name: NameFor(h))))
+        var byKey = KnownDevices.GroupBy(d => d.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var day = "";
+        foreach (var (ev, entry) in tracker.History
+                     .SelectMany(h => h.Events.Select(ev => (ev, h)))
                      .OrderByDescending(x => x.ev.Timestamp)
                      .Take(MaxRecentEvents))
-            RecentEvents.Add(new HistoryEventViewModel(e.ev, e.name));
+        {
+            var device = byKey.GetValueOrDefault(tracker.Key(FromHistory(entry)));
+            var title = Visuals.Day(ev.Timestamp);
+            RecentEvents.Add(new HistoryEventViewModel(ev, device?.DisplayName ?? NameFor(entry), device) { DayTitle = title == day ? "" : title });
+            day = title;
+        }
 
         HasHistory = RecentEvents.Count > 0;
     }

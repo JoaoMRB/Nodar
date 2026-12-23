@@ -180,7 +180,7 @@ public static class AuditReportService
             if (options.IncludeServices)
             {
                 var servicesList = device.Services.Count > 0
-                    ? string.Join("<br>", device.Services.Select(s => H($"{s.Port} · {s.Service} {s.Product} {s.Version}".Trim())))
+                    ? string.Join("<br>", device.Services.Select(s => H($"{s.Port} {s.Service} {s.Product} {s.Version}".Trim())))
                     : "—";
                 sb.AppendLine($"<td>{servicesList}</td>");
             }
@@ -380,7 +380,7 @@ public static class AuditReportService
             {
                 sb.AppendLine($"- **{T("report.col.services")}:**");
                 foreach (var s in device.Services)
-                    sb.AppendLine($"  - {s.Port} · {s.Service} {s.Product} {s.Version}".TrimEnd());
+                    sb.AppendLine($"  - {s.Port} {s.Service} {s.Product} {s.Version}".TrimEnd());
             }
 
             if (options.IncludeVulnerabilities && device.Vulnerabilities.Count > 0)
@@ -388,7 +388,7 @@ public static class AuditReportService
                 sb.AppendLine($"- **{T("options.vulns")}:** {device.Vulnerabilities.Count}");
                 foreach (var vuln in device.Vulnerabilities)
                 {
-                    var kev = vuln.IsKnownExploited ? " · " + T("security.exploited") : "";
+                    var kev = vuln.IsKnownExploited ? ", " + T("security.exploited").ToLower(Loc.Instance.Culture) : "";
                     sb.AppendLine($"  - [{Severity(vuln.Severity)} {CvssText(vuln)}] {vuln.CVE}{kev}");
                 }
             }

@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nodar.App.Services;
 using Nodar.Core.Localization;
@@ -41,6 +43,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         CloseToTray = settings.CloseToTray;
         StartWithWindows = settings.StartWithWindows;
         SelectedLanguage = LanguageOptions.FirstOrDefault(o => o.Code == settings.Language) ?? LanguageOptions[0];
+        SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Code == settings.Theme) ?? ThemeOptions[0];
         StartupRegistration.Refresh(settings.StartWithWindows);
         SelectedInterval = IntervalOptions.FirstOrDefault(o => o.Seconds == settings.RefreshIntervalSeconds) ?? IntervalOptions[1];
         _loading = false;
@@ -78,19 +81,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnDeepScanChanged(bool value) => Save();
     partial void OnOsDetectionChanged(bool value) => Save();
     partial void OnUpnpCheckChanged(bool value) => Save();
-
-    public string ScanModeSummary
-    {
-        get
-        {
-            var parts = new List<string> { DeepScan ? T("mode.full") : T("mode.quick") };
-            if (PortScan) parts.Add(T("mode.ports"));
-            if (ServiceDetection) parts.Add(T("mode.services"));
-            if (VulnerabilityScan) parts.Add(T("mode.vulns"));
-            if (OsDetection) parts.Add(T("mode.os"));
-            return string.Join(" · ", parts);
-        }
-    }
 
     // ================================================================ Atualização automática e lista
 
@@ -182,6 +172,30 @@ public sealed partial class SettingsViewModel : ObservableObject
             option.Refresh();
         foreach (var option in IntervalOptions)
             option.Refresh();
+        foreach (var option in ThemeOptions)
+            option.Refresh();
+    }
+
+    // ================================================================ Tema
+
+    /// <summary>Opções fixas, como as do idioma.</summary>
+    public IReadOnlyList<ThemeOption> ThemeOptions { get; } = [new("auto"), new("dark"), new("light")];
+
+    [ObservableProperty] private ThemeOption? _selectedTheme;
+
+    partial void OnSelectedThemeChanged(ThemeOption? value)
+    {
+        if (value == null)
+            return;
+        ApplyTheme(value.Code);
+        Save();
+    }
+
+    /// <summary>"auto" segue o Windows.</summary>
+    public static void ApplyTheme(string code)
+    {
+        if (Application.Current is { } app)
+            app.RequestedThemeVariant = code switch { "dark" => ThemeVariant.Dark, "light" => ThemeVariant.Light, _ => ThemeVariant.Default };
     }
 
     // ================================================================ Gravação
@@ -203,8 +217,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         _settings.CloseToTray = CloseToTray;
         _settings.StartWithWindows = StartWithWindows;
         _settings.Language = SelectedLanguage?.Code ?? "auto";
+        _settings.Theme = SelectedTheme?.Code ?? "auto";
         _settings.Save();
     }
+}
+
+public sealed class ThemeOption(string code) : ObservableObject
+{
+    public string Code { get; } = code;
+    public string Label => T("theme." + Code);
+    public void Refresh() => OnPropertyChanged(nameof(Label));
+    public override string ToString() => Label;
 }
 
 /// <summary>Opção de idioma. Classe (não record): a identidade não muda e o texto atualiza-se sozinho.</summary>

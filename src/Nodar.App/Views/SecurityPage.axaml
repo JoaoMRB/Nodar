@@ -1,0 +1,188 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nodar.App.ViewModels"
+             xmlns:v="using:Nodar.App.Views"
+             xmlns:art="using:Nodar.App.Art"
+             xmlns:l="using:Nodar.App.Localization"
+             x:Class="Nodar.App.Views.SecurityPage"
+             x:DataType="vm:MainViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="44,22,44,50" Spacing="34" MaxWidth="1360" HorizontalAlignment="Stretch">
+
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <StackPanel Spacing="5">
+          <TextBlock Classes="h1" Text="{Binding Security.Headline}" />
+          <TextBlock Classes="muted p" Text="{Binding Security.Intro}" MaxWidth="640" HorizontalAlignment="Left" />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="ghost" VerticalAlignment="Top" IsVisible="{Binding HasScanned}">
+          <TextBlock Text="{l:T export.report}" />
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Header="{l:T export.html}" Command="{Binding ExportReportCommand}" CommandParameter="html" />
+              <MenuItem Header="{l:T export.md}" Command="{Binding ExportReportCommand}" CommandParameter="md" />
+              <MenuItem Header="{l:T export.json}" Command="{Binding ExportReportCommand}" CommandParameter="json" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+        <Button Grid.Column="2" Classes="go" VerticalAlignment="Top" Command="{Binding ScanCommand}" IsVisible="{Binding IsIdle}"><TextBlock Text="{l:T scan.button}" /></Button>
+        <Button Grid.Column="2" Classes="go" VerticalAlignment="Top" MinWidth="126" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"><TextBlock Text="{Binding StopText}" /></Button>
+      </Grid>
+
+      <!-- O router pode estar a ser imitado -->
+      <Border Background="{DynamicResource SideBrush}" CornerRadius="20" Padding="8,8,30,8" IsVisible="{Binding Exposure.HasGatewayAlert}">
+        <Grid ColumnDefinitions="170,*" ColumnSpacing="26">
+          <art:DeviceImage Kind="router" IsAtRisk="True" Height="160" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8" Margin="0,12">
+            <TextBlock Classes="h2" Text="{Binding Exposure.GatewayAlertTitle}" />
+            <TextBlock Classes="p" Text="{Binding Exposure.GatewayAlertText}" />
+            <Button Classes="ghost" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding Exposure.TrustGatewayCommand}"><TextBlock Text="{l:T gateway.trust}" /></Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- O que resolver -->
+      <ItemsControl ItemsSource="{Binding Security.Issues}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SecurityIssueViewModel">
+            <Grid ColumnDefinitions="170,*,Auto" ColumnSpacing="30" Margin="0,0,0,16">
+              <art:DeviceImage Kind="{Binding Device.Kind}" IsUnknown="{Binding Device.IsUnknown}" IsAtRisk="True" Height="164" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="7" MaxWidth="640" HorizontalAlignment="Left">
+                <TextBlock Classes="h2" Text="{Binding Title}" />
+                <TextBlock Classes="muted p" Text="{Binding Text}" />
+                <TextBlock Classes="red p" Text="{Binding Alert}" IsVisible="{Binding HasAlert}" />
+                <TextBlock Classes="p" Text="{Binding Fix}" IsVisible="{Binding HasFix}" />
+              </StackPanel>
+              <Button Grid.Column="2" Classes="ghost" VerticalAlignment="Center"
+                      Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SelectDeviceCommand}" CommandParameter="{Binding Device}">
+                <TextBlock Text="{l:T issue.open}" />
+              </Button>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="54">
+        <StackPanel Spacing="34">
+          <!-- Falhas por aparelho -->
+          <StackPanel Spacing="12" IsVisible="{Binding Security.HasVulnerabilityData}">
+            <TextBlock Classes="h3" Text="{l:T security.byDevice}" />
+            <ItemsControl ItemsSource="{Binding Security.ByDevice}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DeviceFlawsViewModel">
+                  <Grid ColumnDefinitions="140,Auto,Auto" ColumnSpacing="12" Margin="0,0,0,12">
+                    <TextBlock Text="{Binding Device.DisplayName}" TextTrimming="CharacterEllipsis" />
+                    <Border Grid.Column="1" Width="{Binding Width}" Height="16" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource MutedBrush}" HorizontalAlignment="Left">
+                      <Border Width="{Binding ExploitedWidth}" HorizontalAlignment="Left" Background="{DynamicResource RedBrush}" />
+                    </Border>
+                    <TextBlock Grid.Column="2" Classes="b" Text="{Binding Count}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="muted p" Text="{l:T security.legend}" />
+          </StackPanel>
+
+          <!-- Certificados -->
+          <StackPanel Spacing="8" IsVisible="{Binding Security.ShowTls}">
+            <TextBlock Classes="h3" Text="{Binding Security.TlsHeadline}" />
+            <TextBlock Classes="muted p" Text="{Binding Security.TlsDetail}" />
+            <ItemsControl ItemsSource="{Binding Security.TlsFindings}" Margin="0,8,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TlsFindingItemViewModel">
+                  <StackPanel Spacing="3" Margin="0,0,0,16">
+                    <TextBlock Classes="b p" Text="{Binding Title}" />
+                    <TextBlock Classes="p" Text="{Binding Detail}" />
+                    <TextBlock Classes="muted sm"><Run Text="{Binding Where, Mode=OneWay}" /><Run Text=", " /><Run Text="{Binding SeverityLabel, Mode=OneWay}" /></TextBlock>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Spacing="34">
+          <!-- Portas que o router abriu -->
+          <StackPanel Spacing="8" IsVisible="{Binding Exposure.ShowUpnp}">
+            <TextBlock Classes="h3" Text="{Binding Exposure.UpnpHeadline}" />
+            <TextBlock Classes="muted p" Text="{Binding Exposure.UpnpDetail}" />
+            <ItemsControl ItemsSource="{Binding Exposure.PortMappings}" Margin="0,8,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PortMappingItemViewModel">
+                  <Grid ColumnDefinitions="96,*" ColumnSpacing="10" Margin="0,0,0,14">
+                    <TextBlock Classes="b" Text="{Binding External}" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <TextBlock Text="{Binding Purpose}" IsVisible="{Binding HasPurpose}" TextWrapping="Wrap" />
+                      <TextBlock Classes="muted" Text="{Binding Target}" TextWrapping="Wrap" />
+                      <TextBlock Classes="red" Text="{Binding RiskText}" IsVisible="{Binding IsSensitive}" TextWrapping="Wrap" />
+                      <TextBlock Classes="muted sm" Text="{Binding Scope}" TextWrapping="Wrap" />
+                      <TextBlock Classes="muted sm" Text="{Binding Since}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="muted p" Text="{Binding Exposure.UpnpExternal}" IsVisible="{Binding Exposure.HasUpnpExternal}" />
+          </StackPanel>
+
+          <!-- O que a internet vê -->
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h3" Text="{l:T internet.title}" IsVisible="{Binding !Exposure.HasInternetResult}" />
+            <TextBlock Classes="h3" Text="{Binding Exposure.InternetHeadline}" IsVisible="{Binding Exposure.HasInternetResult}" />
+            <TextBlock Classes="muted p" Text="{Binding Exposure.InternetDetail}" IsVisible="{Binding Exposure.HasInternetResult}" />
+            <ItemsControl ItemsSource="{Binding Exposure.InternetPorts}" IsVisible="{Binding Exposure.HasInternetPorts}" Margin="0,8,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:InternetPortItemViewModel">
+                  <Grid ColumnDefinitions="96,*" ColumnSpacing="10" Margin="0,0,0,8">
+                    <TextBlock Classes="b" Classes.red="{Binding IsSensitive}" Text="{Binding Name}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Origin}" TextWrapping="Wrap" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding Exposure.InternetVulns}" IsVisible="{Binding Exposure.HasInternetVulns}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="16" LineSpacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CveLinkItemViewModel">
+                  <Button Classes="link" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenUrlCommand}" CommandParameter="{Binding Url}">
+                    <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="{Binding Cve}" /><Path Classes="icon sm" Data="{StaticResource Icon.External}" /></StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="ghost" HorizontalAlignment="Left" Margin="0,6,0,2" Command="{Binding Exposure.CheckInternetCommand}"><TextBlock Text="{Binding Exposure.InternetButtonText}" /></Button>
+            <TextBlock Classes="muted p" Text="{l:T internet.intro}" />
+            <TextBlock Classes="muted sm" Text="{Binding Exposure.InternetChecked}" IsVisible="{Binding Exposure.HasInternetResult}" />
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+
+      <!-- Todas as falhas -->
+      <StackPanel Spacing="8" IsVisible="{Binding Security.HasVulnerabilityData}">
+        <TextBlock Classes="h3" Text="{l:T security.all}" />
+        <TextBlock Classes="muted p" Text="{Binding Security.SeverityLine}" />
+        <ItemsControl ItemsSource="{Binding Security.AllVulnerabilities}" Margin="0,12,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:VulnerabilityItemViewModel">
+              <Grid ColumnDefinitions="54,*,170" ColumnSpacing="16" Margin="0,0,0,18">
+                <TextBlock Text="{Binding Score}" FontSize="21" FontWeight="Medium" />
+                <StackPanel Grid.Column="1" Spacing="3">
+                  <TextBlock Classes="p" Text="{Binding Description}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted" Text="{Binding WhereWithDevice}" TextWrapping="Wrap" />
+                  <TextBlock Classes="red" Text="{Binding KevText}" IsVisible="{Binding IsKnownExploited}" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="2" Classes="link" VerticalAlignment="Top" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenUrlCommand}" CommandParameter="{Binding Url}">
+                  <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="{Binding Cve}" /><Path Classes="icon sm" Data="{StaticResource Icon.External}" /></StackPanel>
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <StackPanel Spacing="4" IsVisible="{Binding Security.IsChecked}">
+        <TextBlock Classes="muted p" Text="{l:T security.disclaimer}" MaxWidth="760" HorizontalAlignment="Left" />
+        <TextBlock Classes="muted p" Text="{Binding VulnerabilitySourceNote}" MaxWidth="760" HorizontalAlignment="Left" IsVisible="{Binding VulnerabilitySourceNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
