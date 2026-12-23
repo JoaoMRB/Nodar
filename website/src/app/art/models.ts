@@ -12,7 +12,7 @@ export interface DeviceModel {
   scale: number;
 }
 
-function rounded(w: number, h: number, r: number) {
+export function rounded(w: number, h: number, r: number) {
   const s = new THREE.Shape(),
     x = -w / 2,
     y = -h / 2;
@@ -28,7 +28,7 @@ function rounded(w: number, h: number, r: number) {
   return s;
 }
 // caixa arredondada: largura x, altura y, espessura z
-function slab(w: number, h: number, d: number, r = 0.08, b = 0.03) {
+export function slab(w: number, h: number, d: number, r = 0.08, b = 0.03) {
   b = Math.min(b, d / 2 - 0.001);
   const g = new THREE.ExtrudeGeometry(rounded(w - 2 * b, h - 2 * b, Math.max(0.01, r - b)), {
     depth: d - 2 * b,
@@ -114,7 +114,8 @@ const tvTex = () =>
     [0, 1, 2, 3].forEach((i) => x.fillRect(530 - 60 + i * 12, 292 + i * 26, 120 - i * 24, 6));
   });
 let UI: THREE.Texture | undefined, TV: THREE.Texture | undefined;
-export function makeDevice(id: DeviceId): DeviceModel {
+/** Os materiais de um aparelho e a função que lhe junta peças. Também serve as imagens da app (tools/DeviceRenders). */
+export function kit() {
   const g = new THREE.Group(),
     u = { uCol: { value: 0 } };
   const body = new THREE.MeshStandardMaterial({ color: 0xe9ebee, metalness: 1, roughness: 0.07 });
@@ -169,6 +170,11 @@ export function makeDevice(id: DeviceId): DeviceModel {
     p.add(o);
     return o;
   };
+  return { g, u, body, satin, blk, pap, led, add };
+}
+
+export function makeDevice(id: DeviceId): DeviceModel {
+  const { g, u, body, satin, blk, pap, led, add } = kit();
   const glass = (
     t: THREE.Texture,
     w: number,
